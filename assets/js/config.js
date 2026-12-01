@@ -47,8 +47,7 @@ SP.config = {
       }
     ],
     whatsapp: "919234554945",
-    email: "gaurav@swachhatapukare.com",
-    emails: ["gaurav@swachhatapukare.com", "pkupadhyay@swachhatapukare.com"],
+    email: "hello@swachhatapukare.com",
     website: "https://www.swachhatapukare.com",
     hours: "Monday – Saturday, 09:00 – 18:00 IST"
   },

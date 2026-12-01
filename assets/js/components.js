@@ -510,11 +510,7 @@ window.SP = window.SP || {};
             return '<a class="footer-contact-item" href="tel:' + SP.esc(p.tel) + '">' + icon("phone", 14) + ' <span>' + SP.esc(p.display) + '</span></a>';
           }).join("")
         : '<a class="footer-contact-item" href="tel:' + SP.esc(cfg.FOUNDATION.phoneTel || "+919234554945") + '">' + icon("phone", 14) + ' <span>' + SP.esc(cfg.FOUNDATION.phone || "+91 92345 54945") + '</span></a>') +
-      (Array.isArray(cfg.FOUNDATION.emails) && cfg.FOUNDATION.emails.length
-        ? cfg.FOUNDATION.emails.map(function (em) {
-            return '<a class="footer-contact-item" href="mailto:' + SP.esc(em) + '">' + icon("mail", 14) + ' <span>' + SP.esc(em) + '</span></a>';
-          }).join("")
-        : '<a class="footer-contact-item" href="mailto:' + SP.esc(cfg.FOUNDATION.email || "gaurav@swachhatapukare.com") + '">' + icon("mail", 14) + ' <span>' + SP.esc(cfg.FOUNDATION.email || "gaurav@swachhatapukare.com") + '</span></a>') +
+      '<a class="footer-contact-item" href="mailto:' + SP.esc(cfg.FOUNDATION.email || "hello@swachhatapukare.com") + '">' + icon("mail", 14) + ' <span>' + SP.esc(cfg.FOUNDATION.email || "hello@swachhatapukare.com") + '</span></a>' +
       '<a class="footer-contact-item" href="contact.html">' + icon("chat", 14) + ' <span>General enquiry form</span></a>' +
       '</div>' +
       '<p class="footer-hours">' + SP.esc(cfg.FOUNDATION.hours) + '</p>' +
