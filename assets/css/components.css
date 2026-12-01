@@ -73,6 +73,42 @@
 
 .btn--on-dark:hover { background: var(--c-white); color: var(--c-dark); }
 
+.btn--outline {
+  background: transparent;
+  color: var(--c-dark);
+  border-color: var(--c-line-strong, #B4C8DB);
+}
+
+.btn--outline:hover {
+  background: var(--c-teal-soft);
+  border-color: var(--c-teal);
+  color: var(--c-dark);
+}
+
+.cta-band .btn--primary {
+  background: var(--c-teal);
+  color: var(--c-white);
+  border-color: var(--c-teal);
+}
+
+.cta-band .btn--primary:hover {
+  background: var(--c-teal-deep);
+  border-color: var(--c-teal-deep);
+  color: var(--c-white);
+}
+
+.cta-band .btn--outline {
+  background: rgba(255, 255, 255, 0.06);
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.55);
+}
+
+.cta-band .btn--outline:hover {
+  background: #FFFFFF;
+  border-color: #FFFFFF;
+  color: var(--c-dark);
+}
+
 .btn--tedx {
   background: #EB0028;
   color: #FFFFFF;

@@ -505,9 +505,17 @@ window.SP = window.SP || {};
       '<div class="footer-col footer-col--contact"><span class="footer-title">Contact Us</span>' +
       '<address class="footer-address"><strong>SwachhataPukare Foundation</strong><br>' + SP.esc(address) + '</address>' +
       '<div class="footer-contact-links">' +
-      '<a class="footer-contact-item" href="tel:' + (cfg.FOUNDATION.phoneTel || '+910000000000') + '">' + icon("phone", 14) + ' ' + SP.esc(cfg.FOUNDATION.phone || '+91 00000 00000') + '</a>' +
-      '<a class="footer-contact-item" href="mailto:hello@swachhatapukare.com">' + icon("mail", 14) + ' hello@swachhatapukare.com</a>' +
-      '<a class="footer-contact-item" href="contact.html">' + icon("chat", 14) + ' General enquiry form</a>' +
+      (Array.isArray(cfg.FOUNDATION.phones) && cfg.FOUNDATION.phones.length
+        ? cfg.FOUNDATION.phones.map(function (p) {
+            return '<a class="footer-contact-item" href="tel:' + SP.esc(p.tel) + '">' + icon("phone", 14) + ' <span>' + SP.esc(p.display) + '</span></a>';
+          }).join("")
+        : '<a class="footer-contact-item" href="tel:' + SP.esc(cfg.FOUNDATION.phoneTel || "+919234554945") + '">' + icon("phone", 14) + ' <span>' + SP.esc(cfg.FOUNDATION.phone || "+91 92345 54945") + '</span></a>') +
+      (Array.isArray(cfg.FOUNDATION.emails) && cfg.FOUNDATION.emails.length
+        ? cfg.FOUNDATION.emails.map(function (em) {
+            return '<a class="footer-contact-item" href="mailto:' + SP.esc(em) + '">' + icon("mail", 14) + ' <span>' + SP.esc(em) + '</span></a>';
+          }).join("")
+        : '<a class="footer-contact-item" href="mailto:' + SP.esc(cfg.FOUNDATION.email || "gaurav@swachhatapukare.com") + '">' + icon("mail", 14) + ' <span>' + SP.esc(cfg.FOUNDATION.email || "gaurav@swachhatapukare.com") + '</span></a>') +
+      '<a class="footer-contact-item" href="contact.html">' + icon("chat", 14) + ' <span>General enquiry form</span></a>' +
       '</div>' +
       '<p class="footer-hours">' + SP.esc(cfg.FOUNDATION.hours) + '</p>' +
       '<div class="footer-gst">GSTIN: ' + SP.esc(cfg.FOUNDATION.gst) + '</div>' +

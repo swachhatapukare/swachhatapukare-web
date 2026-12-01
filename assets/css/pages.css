@@ -1238,6 +1238,13 @@ body[data-page="tedxbistupur"] .page-hero .breadcrumb {
   align-items: center;
 }
 
+.tedx-hero-btn-row .btn {
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: 0.52rem 1.1rem;
+  font-size: var(--t-sm);
+}
+
 /* Floating social chips inside hero */
 .tedx-hero-floating-badges {
   display: flex;
@@ -1537,6 +1544,8 @@ body[data-page="tedxbistupur"] .cta-band .btn--amber {
   background: #EB0028;
   border-color: #EB0028;
   color: #FFFFFF;
+  padding: 0.58rem 1.25rem;
+  font-size: var(--t-sm);
   box-shadow: 0 4px 14px rgba(235, 0, 40, 0.35);
 }
 
@@ -1908,7 +1917,7 @@ body[data-page="tedxbistupur"] .cta-band .btn--amber:hover {
 .about-leadership__grid { display: grid; grid-template-columns: 1fr; gap: var(--s-5); align-items: stretch; }
 .about-leader-card { display: flex; flex-direction: column; height: 100%; overflow: hidden; border: 1px solid var(--c-line); border-radius: var(--r-xl); background: var(--c-white); box-shadow: var(--sh-1); }
 .about-leader-card__media { aspect-ratio: 16 / 10; overflow: hidden; background: var(--c-teal-soft); }
-.about-leader-card__media img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.about-leader-card__media img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
 .about-leader-card__body { display: flex; flex: 1; flex-direction: column; padding: clamp(1.25rem, 3vw, 2rem); }
 .about-leader-card__role { order: 1; color: var(--c-teal-deep); font-size: var(--t-xs); font-weight: var(--fw-bold); letter-spacing: var(--ls-caps); text-transform: uppercase; }
 .about-leader-card h3 { order: 2; margin: var(--s-2) 0 var(--s-4); font-size: var(--t-2xl); }

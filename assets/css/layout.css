@@ -981,16 +981,18 @@
 
 .footer-contact-item {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.55rem;
   color: #CFE6F8 !important;
   font-size: 0.84rem;
   font-weight: var(--fw-medium);
-  white-space: nowrap;
+  line-height: 1.38;
+  white-space: normal;
 }
 
 .footer-contact-item svg {
   flex-shrink: 0;
+  margin-top: 2px;
 }
 
 .footer-contact-item:hover {

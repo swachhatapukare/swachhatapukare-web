@@ -14,11 +14,11 @@ SP.config = {
   // both fall back to the SVG wordmark if the file is missing
 
   SOCIAL: {
-    instagram: "https://www.instagram.com/swachhatapukare",
-    facebook: "https://www.facebook.com/swachhatapukare",
-    youtube: "https://www.youtube.com/@swachhatapukare",
-    linkedin: "https://www.linkedin.com/company/swachhatapukare-foundation",
-    x: "https://x.com/swachhatapukare"
+    instagram: "https://www.instagram.com/swachhatapukare/",
+    facebook: "https://www.facebook.com/swachhatapukare/",
+    youtube: "https://www.youtube.com/channel/UCsD3NrsZJmg1laCpxBt8XPQ",
+    linkedin: "https://www.linkedin.com/company/swachhatapukare/",
+    x: "https://x.com/SPukare/"
   },
 
   WEB3FORMS_ACCESS_KEY: "4b388d46-989d-4bf2-8730-b2c0af2ad37f",
@@ -32,11 +32,23 @@ SP.config = {
     addressOneLine:
       "HIG-276, Ward No-15, Near Bank Of Baroda, Adityapur, Jamshedpur, Jharkhand 831013",
     gst: "20ABHCS8922N1ZZ",
-    phone: "+91 00000 00000",
-    phoneTel: "+910000000000",
-    // TODO: replace with the Foundation's real WhatsApp Business number (country code + number, digits only)
-    whatsapp: "910000000000",
-    email: "hello@swachhatapukare.com",
+    phone: "+91 92345 54945 (Gaurav Anand)",
+    phoneTel: "+919234554945",
+    phones: [
+      {
+        name: "Gaurav Anand",
+        display: "+91 9234554945 (Gaurav Anand)",
+        tel: "+919234554945"
+      },
+      {
+        name: "Pankaj Kumar Upadhyay",
+        display: "+91 7903749984 (Pankaj Kumar Upadhyay)",
+        tel: "+917903749984"
+      }
+    ],
+    whatsapp: "919234554945",
+    email: "gaurav@swachhatapukare.com",
+    emails: ["gaurav@swachhatapukare.com", "pkupadhyay@swachhatapukare.com"],
     website: "https://www.swachhatapukare.com",
     hours: "Monday – Saturday, 09:00 – 18:00 IST"
   },
@@ -57,12 +69,11 @@ SP.config = {
   },
 
   /* ----------------------------------------------------------------- impact */
-  // TODO: placeholder numbers — replace with the Foundation's verified figures.
   IMPACT: [
-    { value: 25, suffix: "", label: "River cleaning drives", placeholder: true },
-    { value: 400, suffix: "+", label: "Volunteers engaged", placeholder: true },
-    { value: 5, suffix: "", label: "Areas of work", placeholder: false },
-    { value: 3, suffix: "", label: "Partners", placeholder: false }
+    { value: 500, suffix: "+", label: "River cleaning drives", placeholder: false },
+    { value: 10, suffix: "+", label: "CSR Projects", placeholder: false },
+    { value: 68, suffix: "+", label: "TEDx speakers", placeholder: false },
+    { value: 5000, suffix: " kW+", label: "Solar capacity", placeholder: false }
   ],
 
   PARTNERS: [
@@ -95,25 +106,24 @@ SP.config = {
   ],
 
   /* ------------------------------------------------------------ testimonials */
-  // TODO: placeholder quotes — replace with testimonials approved by the Foundation.
   TESTIMONIALS: [
     {
       quote:
-        "The file folders and notebook arrived neatly packed. The weave feels lovely to hold and looks smart on a work desk.",
-      author: "Placeholder name",
-      role: "Placeholder role — to be confirmed"
+        "Swachhatapukare is a quintessential organisation in doing significant work to protect and conserve the river and its surrounding ecosystem, for our future generations.",
+      author: "Bachendri Pal",
+      role: "Padma Bhushan · Mountaineer"
     },
     {
       quote:
-        "We gifted the coaster set to a visiting team. People kept asking where it came from.",
-      author: "Placeholder name",
-      role: "Placeholder role — to be confirmed"
+        "Protecting our environment is a responsibility of all individuals and organisations and not alone corporates or government. Consistent effort by the team is really commendable.",
+      author: "Premlata Agarwal",
+      role: "Padma Shri · Mountaineer"
     },
     {
       quote:
-        "Good communication and a thoughtful range of everyday pieces. Looking forward to the next collection.",
-      author: "Placeholder name",
-      role: "Placeholder role — to be confirmed"
+        "Congratulations to Swachhata Pukare team for the great work in creating environmental awareness to save our rivers.",
+      author: "Vinay Pandey",
+      role: "Community Well-Wisher"
     }
   ],
 
@@ -170,7 +180,7 @@ SP.config = {
           slug: "dry-waste-management",
           href: "sewage-treatment.html#dry-waste",
           title: "Dry Waste Management",
-          desc: "Dry waste management and segregation (coming soon)."
+          desc: "Dry waste segregation, material recovery, and recycling initiatives."
         }
       ]
     },
@@ -469,8 +479,8 @@ SP.config = {
       sections: [
         {
           h: "Powering Essential Services with Solar",
-          image: "assets/images/initiatives/healthcare-solar.jpg",
-          caption: "Solar rooftop installation providing uninterrupted clean power for community healthcare and clinics.",
+          image: "assets/images/gallery/solar-1.jpg",
+          caption: "Community solar and green infrastructure discussions with partner leaders and technical teams.",
           p: [
             "Unreliable grid power in rural areas disrupts essential clinics, community workshops, and schools. The Foundation designs and installs low-maintenance solar installations.",
             "By providing reliable solar micro-grids, health centres maintain cold chains for critical vaccines and equipment around the clock."
@@ -478,8 +488,8 @@ SP.config = {
         },
         {
           h: "Pioneering Sustainable Clean Energy",
-          image: "assets/images/gallery/solar-1.jpg",
-          caption: "Founder Gaurav Anand speaking at national clean energy and waste management leadership conferences.",
+          image: "assets/images/gallery/lighting-1.jpg",
+          caption: "Presenting clean energy and sustainable waste strategies at national leadership conferences.",
           p: [
             "Transitioning to decentralized solar drastically cuts diesel generator reliance, slashes operating costs, and avoids thousands of tons of greenhouse emissions.",
             "The Foundation collaborates with corporate partners like M+ Solar by Petronas and Tata Communications to scale community clean energy adoption."
@@ -497,26 +507,26 @@ SP.config = {
     "sewage-treatment": {
       eyebrow: "What we do · Water & Sanitation",
       title: "Sewage Treatment & Drainage Remediation",
-      lead: "Developing affordable, decentralized biological wastewater treatment solutions to intercept municipal sewage before it pollutes rivers and groundwater.",
+      lead: "Deploying affordable, decentralized Japanese Johkasou biological wastewater treatment solutions to treat domestic sewage at source before it pollutes rivers and groundwater.",
       placeholderNote:
-        "Decentralized wastewater interception protecting the Subarnarekha river basin.",
+        "Decentralized Johkasou STP & drainage interception protecting the Subarnarekha river basin.",
       sections: [
         {
-          h: "Intercepting Drain Outfalls",
+          h: "Innovative Johkasou Biological Treatment",
           image: "assets/images/about/river-crisis.jpg",
-          caption: "Severe raw wastewater and plastic discharge at urban drain outfalls before ecological intervention.",
+          caption: "Untreated municipal drainage and riverfront waste points requiring source-level interception.",
           p: [
-            "Untreated sewage from municipal stormwater drains is the primary contributor to river pollution and dead zones in freshwater streams.",
-            "The Foundation works on low-cost biological filtration barriers and constructed wetland setups that naturally treat contaminated effluent before entering riverbanks."
+            "Untreated sewage from municipal stormwater drains is a primary contributor to river pollution and ecological dead zones in freshwater streams.",
+            "The Foundation champions decentralized Japanese Johkasou sewage treatment systems alongside biological filtration barriers that treat blackwater and greywater cleanly on-site without heavy chemical additives."
           ]
         },
         {
-          h: "Biological Remediation & Testing",
+          h: "Safe Reuse & Dry Waste Recovery",
           image: "assets/images/home/gallery-5.jpg",
-          caption: "Sedimentation and bio-remediation site intercepting debris and solid contaminants.",
+          caption: "Community sanitation remediation keeping non-biodegradable debris and sediment out of local waterways.",
           p: [
-            "By utilizing natural bacterial bio-cultures and phytoremediation plants, hazardous pathogens and biological oxygen demand (BOD) are reduced significantly without heavy chemical treatment.",
-            "Treating sewage and wastewater at the source safeguards clean drinking water downstream and restores balance to aquatic life."
+            "By combining anaerobic and aerobic bio-filtration chambers, hazardous pathogens and biological oxygen demand (BOD) are reduced by over 90%, allowing safe water reuse for landscaping and groundwater recharge.",
+            "Through our dry waste segregation and source recovery drives, we also intercept plastics and recyclable polymers before they block drainage networks or reach riverbanks."
           ]
         }
       ],
@@ -631,8 +641,8 @@ SP.config = {
         {
           h: "03 · Shipping & Fulfillment",
           p: [
-            "Handcrafted items are prepared and dispatched within 2–4 business days via reliable surface and air couriers.",
-            "Standard delivery across India takes 5–8 working days. Tracking links are emailed and sent via SMS upon dispatch."
+            "Handcrafted items are prepared and dispatched within 24 to 48 business hours via reliable surface and air couriers across 28,000+ PIN codes.",
+            "Standard delivery across India typically takes 3 to 5 business days. Free shipping is unlocked on orders above ₹999, with tracking updates upon dispatch."
           ]
         },
         {
@@ -745,24 +755,6 @@ SP.config = {
       caption: "Morning riverbank monitoring and restoration drive along the river ghat",
       tint: "--c-cat-desk"
     },
-    {
-      src: "assets/images/home/clear.jpg",
-      category: "river-restoration",
-      caption: "Volunteers clearing floating plastics and weed rafts from the riverbank",
-      tint: "--c-cat-office"
-    },
-    {
-      src: "assets/images/initiatives/water-restoration.jpg",
-      category: "river-restoration",
-      caption: "Riverbank biological filtration and ecological shoreline restoration",
-      tint: "--c-cat-desk"
-    },
-    {
-      src: "assets/images/about/river-crisis.jpg",
-      category: "river-restoration",
-      caption: "Addressing plastic and waste contamination at urban river drain outfalls",
-      tint: "--c-cat-desk"
-    },
 
     // --- Water Hyacinth Harvesting & Livelihoods ---
     {
@@ -789,12 +781,6 @@ SP.config = {
       caption: "Rural women artisans crafting sustainable utility goods from dried water hyacinth stalks",
       tint: "--c-cat-tabletop"
     },
-    {
-      src: "assets/images/home/hero.jpg",
-      category: "water-hyacinth",
-      caption: "Close-up of artisan handloom weaving dried water hyacinth natural fiber",
-      tint: "--c-cat-home"
-    },
 
     // --- Community Drives & Sustainability ---
     {
@@ -814,24 +800,6 @@ SP.config = {
       category: "community-drives",
       caption: "Founder Gaurav Anand speaking on the Sustainable Waste Management expert panel",
       tint: "--c-cat-lighting"
-    },
-    {
-      src: "assets/images/initiatives/healthcare-solar.jpg",
-      category: "community-drives",
-      caption: "Decentralized rooftop solar installation powering primary rural healthcare facilities",
-      tint: "--c-cat-lighting"
-    },
-    {
-      src: "assets/images/team/gaurav-anand.jpg",
-      category: "community-drives",
-      caption: "Founder Gaurav Anand leading community ecological orientation and field projects",
-      tint: "--c-cat-desk"
-    },
-    {
-      src: "assets/images/team/pankaj-upadhyay.jpg",
-      category: "community-drives",
-      caption: "Operations Lead Pankaj Upadhyay coordinating volunteer river cleanup drives",
-      tint: "--c-cat-office"
     },
 
     // --- TEDxBistupur & Youth Leadership ---
@@ -866,12 +834,6 @@ SP.config = {
       tint: "--c-cat-heritage"
     },
     {
-      src: "assets/images/tedxbistupur/moment-community-dialogue.jpg",
-      category: "tedxbistupur",
-      caption: "Community dialogue and thought leadership session during TEDxBistupur",
-      tint: "--c-cat-heritage"
-    },
-    {
       src: "assets/images/tedxbistupur/speaker-nupur-tandon.jpg",
       category: "tedxbistupur",
       caption: "Speaker Nupur Tandon delivering an inspiring address on stage",
@@ -890,9 +852,9 @@ SP.config = {
       tint: "--c-cat-heritage"
     },
     {
-      src: "assets/images/tedxbistupur/collage/tedx-01.webp",
+      src: "assets/images/tedxbistupur/collage/tedx-02.webp",
       category: "tedxbistupur",
-      caption: "TEDxBistupur eco-friendly canvas tote bags for conference delegates",
+      caption: "Presenting sustainable delegate gift bags in the TEDxBistupur hallway",
       tint: "--c-cat-heritage"
     },
     {
@@ -932,9 +894,15 @@ SP.config = {
       tint: "--c-cat-heritage"
     },
     {
-      src: "assets/images/tedxbistupur/collage/tedx-11.webp",
+      src: "assets/images/tedxbistupur/collage/tedx-09.webp",
       category: "tedxbistupur",
-      caption: "Engaged audience listening attentively to changemaker stories",
+      caption: "Balcony auditorium view overlooking the TEDxBistupur audience",
+      tint: "--c-cat-heritage"
+    },
+    {
+      src: "assets/images/tedxbistupur/collage/tedx-10.webp",
+      category: "tedxbistupur",
+      caption: "Keynote speaker presenting ideas on the signature red dot",
       tint: "--c-cat-heritage"
     },
     {
@@ -950,33 +918,39 @@ SP.config = {
       tint: "--c-cat-heritage"
     },
     {
+      src: "assets/images/tedxbistupur/collage/tedx-15.webp",
+      category: "tedxbistupur",
+      caption: "Daylight community gathering and conversations between talks",
+      tint: "--c-cat-heritage"
+    },
+    {
       src: "assets/images/tedxbistupur/collage/tedx-16.webp",
       category: "tedxbistupur",
       caption: "Awards and recognition ceremony honoring grassroots contributors",
       tint: "--c-cat-heritage"
     },
     {
-      src: "assets/images/tedxbistupur/collage/tedx-19.webp",
+      src: "assets/images/tedxbistupur/collage/tedx-17.webp",
       category: "tedxbistupur",
-      caption: "Volunteer team holding certificates of appreciation on stage",
+      caption: "Stage lighting setup and speaker preparation at TEDxBistupur",
       tint: "--c-cat-heritage"
     },
     {
-      src: "assets/images/tedxbistupur/collage/tedx-23.webp",
+      src: "assets/images/tedxbistupur/collage/tedx-18.webp",
       category: "tedxbistupur",
-      caption: "Keynote Speaker Nupur Tandon addressing the gathering",
+      caption: "Distinguished speaker addressing attendees from the podium",
       tint: "--c-cat-heritage"
     },
     {
-      src: "assets/images/tedxbistupur/collage/tedx-24.webp",
+      src: "assets/images/tedxbistupur/collage/tedx-20.webp",
       category: "tedxbistupur",
-      caption: "Keynote Speaker Rajiv Ranjan Mishra delivering insights on water governance",
+      caption: "Young organizers and hosts welcoming the audience on stage",
       tint: "--c-cat-heritage"
     },
     {
-      src: "assets/images/tedxbistupur/collage/tedx-25.webp",
+      src: "assets/images/tedxbistupur/collage/tedx-22.webp",
       category: "tedxbistupur",
-      caption: "Keynote Speaker Rashi Jamuar speaking on community-driven innovation",
+      caption: "Organizers holding commemorative mementos beside the TEDxBistupur standee",
       tint: "--c-cat-heritage"
     },
 
@@ -1058,30 +1032,6 @@ SP.config = {
       category: "handcrafted-products",
       caption: "Artisan eco conference writing pad with sturdy backing",
       tint: "--c-cat-office"
-    },
-    {
-      src: "assets/images/home/coaster-set.jpg",
-      category: "handcrafted-products",
-      caption: "Handcrafted natural fiber coaster set tabletop arrangement",
-      tint: "--c-cat-tabletop"
-    },
-    {
-      src: "assets/images/home/file-folder.jpg",
-      category: "handcrafted-products",
-      caption: "Executive file folder and documents organized in natural weave",
-      tint: "--c-cat-office"
-    },
-    {
-      src: "assets/images/home/tea-box.jpg",
-      category: "handcrafted-products",
-      caption: "Handmade tea storage box styled for contemporary living",
-      tint: "--c-cat-home"
-    },
-    {
-      src: "assets/images/home/dokra-photo-frame.jpg",
-      category: "handcrafted-products",
-      caption: "Indigenous Dokra tribal metal craft photo frame styling",
-      tint: "--c-cat-heritage"
     }
   ],
 
