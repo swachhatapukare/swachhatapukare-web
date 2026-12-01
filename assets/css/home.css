@@ -293,6 +293,32 @@
   grid-template-columns: 1fr;
 }
 
+@media (max-width: 991px) {
+  .page-home .h-hero {
+    min-height: auto;
+    padding-block: 3.25rem 2.25rem;
+  }
+  .page-home .h-hero__overlay {
+    background: linear-gradient(180deg, rgba(6, 18, 30, 0.72) 0%, rgba(6, 18, 30, 0.45) 50%, rgba(6, 18, 30, 0.65) 100%);
+  }
+  .page-home .h-hero__spotlight-wrap {
+    justify-content: flex-start;
+  }
+  .page-home .h-hero__spotlight {
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 639px) {
+  .page-home .h-hero__spotlight-head {
+    flex-wrap: wrap;
+    row-gap: 0.5rem;
+  }
+  .page-home .h-hero-btn {
+    width: 100%;
+  }
+}
+
 @media (min-width: 992px) {
   .page-home .h-hero__main-grid {
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.85fr);
