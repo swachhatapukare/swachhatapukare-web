@@ -1,0 +1,79 @@
+# Builds www / shop / tedxbistupur from this repo and publishes each one to the
+# gh-pages branch of its own repo (GitHub Pages serves one domain per repo).
+#
+#   www  → swachhatapukare/swachhatapukare-web   (gh-pages)  www.swachhatapukare.com
+#   shop → swachhatapukare/swachhatapukare-shop  (gh-pages)  shop.swachhatapukare.com
+#   tedx → swachhatapukare/swachhatapukare-tedx  (gh-pages)  tedxbistupur.swachhatapukare.com
+#
+# Needs one repository secret, SITES_DEPLOY_TOKEN: a fine-grained token with
+# "Contents: Read and write" on swachhatapukare-shop and swachhatapukare-tedx only.
+# See docs/DEPLOYMENT.md.
+name: Build and deploy sites
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write # push gh-pages of this repo (www)
+
+concurrency:
+  group: deploy-sites
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the three sites
+        run: node scripts/build-sites.mjs dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sites
+          path: dist
+          include-hidden-files: true
+          retention-days: 7
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - site: www
+            repo: swachhatapukare/swachhatapukare-web
+          - site: shop
+            repo: swachhatapukare/swachhatapukare-shop
+          - site: tedx
+            repo: swachhatapukare/swachhatapukare-tedx
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sites
+          path: dist
+      - name: Publish ${{ matrix.site }} to ${{ matrix.repo }}@gh-pages
+        env:
+          TOKEN: ${{ matrix.site == 'www' && secrets.GITHUB_TOKEN || secrets.SITES_DEPLOY_TOKEN }}
+          REPO: ${{ matrix.repo }}
+          SITE: ${{ matrix.site }}
+          SHA: ${{ github.sha }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::SITES_DEPLOY_TOKEN is not set — see docs/DEPLOYMENT.md"; exit 1
+          fi
+          cd "dist/$SITE"
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Deploy $SITE from swachhatapukare-web@${SHA::7}"
+          git push -q --force "https://x-access-token:${TOKEN}@github.com/${REPO}.git" gh-pages
+          echo "Published $SITE to $REPO (gh-pages)"

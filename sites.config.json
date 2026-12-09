@@ -1,0 +1,65 @@
+{
+  "$comment": "Which pages each subdomain publishes. Pages not listed under shop or tedx belong to www. Edit this file to move a page between sites; scripts/build-sites.mjs does the rest.",
+  "sites": {
+    "www": {
+      "host": "www.swachhatapukare.com",
+      "repo": "swachhatapukare/swachhatapukare-web",
+      "home": "index.html"
+    },
+    "shop": {
+      "host": "shop.swachhatapukare.com",
+      "repo": "swachhatapukare/swachhatapukare-shop",
+      "home": "shop.html",
+      "pages": [
+        "shop.html",
+        "product.html",
+        "cart.html",
+        "checkout.html",
+        "order-confirmation.html",
+        "track.html",
+        "invoice.html",
+        "account.html",
+        "bulk-enquiry.html",
+        "admin.html"
+      ],
+      "robotsDisallow": [
+        "/admin.html",
+        "/checkout.html",
+        "/account.html",
+        "/cart.html",
+        "/invoice.html",
+        "/order-confirmation.html"
+      ]
+    },
+    "tedx": {
+      "host": "tedxbistupur.swachhatapukare.com",
+      "repo": "swachhatapukare/swachhatapukare-tedx",
+      "home": "tedxbistupur.html",
+      "pages": [
+        "tedxbistupur.html",
+        "past-events.html",
+        "past-event.html"
+      ],
+      "robotsDisallow": []
+    }
+  },
+  "sharedPages": ["404.html"],
+  "wwwOnlyFiles": ["llms.txt", "llms-full.txt"],
+  "exclude": [
+    ".git",
+    ".github",
+    ".gitignore",
+    "node_modules",
+    "dist",
+    "scripts",
+    "docs",
+    "backend",
+    "README.md",
+    "CNAME",
+    "robots.txt",
+    "sitemap.xml",
+    "sites.config.json",
+    "package.json",
+    "package-lock.json"
+  ]
+}

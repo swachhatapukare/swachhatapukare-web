@@ -4,6 +4,20 @@
 window.SP = window.SP || {};
 
 SP.config = {
+  /* ------------------------------------------------------------- subdomains
+     The site is published as three sites from this one repo (see
+     sites.config.json + scripts/build-sites.mjs). SITE_ROLE is rewritten by
+     the build to "www", "shop" or "tedx"; "local" means everything is served
+     from one origin (local preview), so no cross-site behaviour kicks in. */
+  SITE_ROLE: "local",
+  SITES: {
+    www: "https://www.swachhatapukare.com",
+    shop: "https://shop.swachhatapukare.com",
+    tedx: "https://tedxbistupur.swachhatapukare.com"
+  },
+  // Shared by all three subdomains, so the main site can show the cart count.
+  COOKIE_DOMAIN: ".swachhatapukare.com",
+
   /* ------------------------------------------------------------------ brand */
   SITE_NAME: "SwachhataPukare Foundation",
   SITE_SHORT: "SwachhataPukare",
