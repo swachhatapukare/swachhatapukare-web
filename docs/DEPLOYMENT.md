@@ -52,16 +52,16 @@ Do this for `swachhatapukare-shop` and for `swachhatapukare-tedx`:
 
 ### 3. DNS: add two records
 
-Add them wherever the domain's DNS is managed. That is MilesWeb cPanel → **Zone Editor** if the nameservers are MilesWeb's, or GoDaddy → **DNS** if they are GoDaddy's. See "Step 0" of the go-live DNS plan.
+DNS for swachhatapukare.com is managed at **GoDaddy** (nameservers `ns41`/`ns42.domaincontrol.com`). The MilesWeb cPanel Zone Editor is ignored, so don't change anything there. In GoDaddy, go to **My Products** → swachhatapukare.com → **DNS** → **DNS Records** → **Add New Record**:
 
 | Name | Type | Value | TTL |
 | --- | --- | --- | --- |
 | `shop` | CNAME | `swachhatapukare.github.io` | 600 |
 | `tedxbistupur` | CNAME | `swachhatapukare.github.io` | 600 |
 
-- In cPanel, write the names in full with a trailing dot: `shop.swachhatapukare.com.`
+- Enter only `shop` or `tedxbistupur` as the name; GoDaddy adds `.swachhatapukare.com` itself.
 - The value has no path, only `swachhatapukare.github.io`.
-- Do not touch the MX, SPF, DKIM or `www` records.
+- Do not touch the `@`, `www`, `cms`, MX or TXT records (GitHub, Zoho email, SPF, DKIM, DMARC).
 
 ### 4. HTTPS
 
