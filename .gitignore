@@ -50,3 +50,6 @@ yarn-error.log*
 SwachhataPukareWebsite-Changes.docx
 Swachhatapukare_Corporate_Catalogue-2.pdf
 
+
+# Build output (scripts/build-sites.mjs)
+dist/

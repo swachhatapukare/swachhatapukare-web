@@ -733,9 +733,47 @@ window.SP = window.SP || {};
     }, 3200);
   };
 
+  /* ------------------------------------------------------ cross-subdomain
+     The cart lives on the shop subdomain (browser storage is per-origin).
+     On www / tedx the cart button and "Add to cart" hand over to the shop,
+     and the badge reads a count cookie shared across *.swachhatapukare.com. */
+  var CART_COUNT_COOKIE = "sp_cart_count";
+
+  function isRemoteShop() {
+    var role = cfg.SITE_ROLE || "local";
+    return role !== "local" && role !== "shop" && !!(cfg.SITES && cfg.SITES.shop);
+  }
+
+  function readSharedCartCount() {
+    var m = document.cookie.match(new RegExp("(?:^|; )" + CART_COUNT_COOKIE + "=(\\d+)"));
+    return m ? parseInt(m[1], 10) || 0 : 0;
+  }
+
+  function writeSharedCartCount() {
+    if ((cfg.SITE_ROLE || "local") !== "shop" || !cfg.COOKIE_DOMAIN) return;
+    document.cookie = CART_COUNT_COOKIE + "=" + SP.store.cartCount() +
+      "; domain=" + cfg.COOKIE_DOMAIN + "; path=/; max-age=2592000; SameSite=Lax; Secure";
+  }
+
+  /* shop side: product.html?slug=…&add=<id>&variant=…&qty=… adds the item
+     handed over from www / tedx, cleans the URL and opens the mini-cart. */
+  function applyHandoverAdd() {
+    if (isRemoteShop() || !window.URLSearchParams) return;
+    var params = new URLSearchParams(window.location.search);
+    if (!params.has("add")) return;
+    var added = SP.store.addToCart(Number(params.get("add")), params.get("variant") || "", Number(params.get("qty")) || 1);
+    ["add", "variant", "qty"].forEach(function (k) { params.delete(k); });
+    var qs = params.toString();
+    if (window.history && history.replaceState) {
+      history.replaceState(null, "", window.location.pathname + (qs ? "?" + qs : "") + window.location.hash);
+    }
+    if (added && cfg.OPEN_MINI_CART_ON_ADD) openCart();
+  }
+
   /* --------------------------------------------------------------- badge */
   function updateBadge() {
-    var count = SP.store.cartCount();
+    var count = isRemoteShop() ? readSharedCartCount() : SP.store.cartCount();
+    writeSharedCartCount();
     SP.qsa("[data-cart-badge]").forEach(function (badge) {
       badge.textContent = count > 99 ? "99+" : String(count);
       badge.hidden = count === 0;
@@ -925,7 +963,11 @@ window.SP = window.SP || {};
 
         case "wwd-toggle": toggleWwd(target); break;
 
-        case "cart-open": openCart(); break;
+        case "cart-open":
+          // on www / tedx the build rewrites "cart.html" to the shop subdomain
+          if (isRemoteShop()) { window.location.href = "cart.html"; break; }
+          openCart();
+          break;
         case "cart-close": closeCart(); break;
 
         case "modal-close": SP.ui.closeModal(); break;
@@ -957,6 +999,19 @@ window.SP = window.SP || {};
             (selected ? selected.getAttribute("data-variant-selected") : "");
           var qtyInput = panel.querySelector("[data-qty-input]");
           var qty = qtyInput ? Number(qtyInput.value) || 1 : 1;
+
+          if (isRemoteShop()) {
+            var handover = SP.getProductById(pid);
+            if (!handover) break;
+            // "product.html" is rewritten to the shop subdomain by the build
+            window.location.href = (
+              "product.html?slug=" + encodeURIComponent(handover.slug) +
+              "&add=" + pid +
+              (variantId ? "&variant=" + encodeURIComponent(variantId) : "") +
+              "&qty=" + qty
+            );
+            break;
+          }
 
           var isFirstAdd = !hasCartBeenOpened();
 
@@ -1129,6 +1184,7 @@ window.SP = window.SP || {};
       attachPhotoLogo(document);
       bindActions();
       updateBadge();
+      applyHandoverAdd();
       setProgress(document);
 
       /* desktop hover affordance for the mega menu */

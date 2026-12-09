@@ -26,6 +26,10 @@ Then visit `http://localhost:8000` (or `http://localhost:3000`).
 - **Get Involved**: `donate.html`, `contact.html`, `bulk-enquiry.html`
 - **Policies**: `policies.html`
 
+## Subdomains & deployment
+
+The repo publishes three sites — `www.`, `shop.` and `tedxbistupur.swachhatapukare.com` — from the same files. Page ownership is in `sites.config.json`; `node scripts/build-sites.mjs` builds them into `dist/`, and the **Build and deploy sites** GitHub workflow publishes them. Setup and DNS steps: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+
 ## Configuration
 
 Site settings and catalogue data are located in `assets/js/`:
