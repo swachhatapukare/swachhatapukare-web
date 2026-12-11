@@ -30,6 +30,7 @@ require_once __DIR__ . '/includes/config.php';
 require_once __DIR__ . '/includes/hardening.php';
 require_once __DIR__ . '/includes/frontend.php';
 require_once __DIR__ . '/includes/cors.php';
+require_once __DIR__ . '/includes/portal.php';
 require_once __DIR__ . '/includes/shiprocket.php';
 require_once __DIR__ . '/includes/tracking.php';
 require_once __DIR__ . '/includes/order-shipment.php';

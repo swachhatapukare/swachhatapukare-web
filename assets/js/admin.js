@@ -3,11 +3,10 @@
 (function (SP) {
   "use strict";
 
-  var DEFAULT_USERS = {
-    "admin": "pukare2026",
-    "staff": "pukare2026",
-    "swachhata": "pukare2026"
-  };
+  /* Live mode (published shop): sign-in and data come from WordPress /
+     WooCommerce through SP.ops. Demo mode (local preview): sample data in
+     this browser only. */
+  var LIVE = !!(SP.ops && SP.ops.live());
   var currentTab = "overview";
   var ordersFilter = "all";
   var inventoryFilter = "all";
@@ -15,39 +14,39 @@
   var enquiriesFilter = "all";
 
   // Elements
-  var lockOverlay, usernameInput, passwordInput, lockForm;
+  var lockOverlay, lockForm, lockSub, lockHint, signinBtn;
+  var lockAction = null;
   var navItems, panels, currentTitle;
 
   function init() {
     lockOverlay = document.getElementById("admin-lock-overlay");
-    usernameInput = document.getElementById("admin-username-input");
-    passwordInput = document.getElementById("admin-password-input");
     lockForm = document.getElementById("admin-lock-form");
+    lockSub = document.getElementById("admin-lock-sub");
+    lockHint = document.getElementById("admin-lock-hint");
+    signinBtn = document.getElementById("admin-signin-btn");
     navItems = document.querySelectorAll("[data-admin-tab]");
     panels = document.querySelectorAll(".admin-panel");
     currentTitle = document.getElementById("admin-current-title");
 
-    // Check session auth
-    if (sessionStorage.getItem("sp_admin_auth") === "true") {
-      unlock();
-    } else if (lockForm) {
+    if (lockForm) {
       lockForm.addEventListener("submit", function (e) {
         e.preventDefault();
-        var u = (usernameInput && usernameInput.value ? usernameInput.value : "").trim().toLowerCase();
-        var p = (passwordInput && passwordInput.value ? passwordInput.value : "").trim();
-
-        if (DEFAULT_USERS[u] && DEFAULT_USERS[u] === p) {
+        if (lockAction) lockAction();
+      });
+    }
+    if (LIVE) {
+      checkSession();
+    } else if (sessionStorage.getItem("sp_admin_auth") === "true") {
+      unlock();
+    } else {
+      showLock({
+        sub: "Local preview: the console uses sample data kept in this browser only.",
+        button: "Open demo console \u2192",
+        hint: "Demo mode \u2022 Nothing is saved to the store",
+        action: function () {
           sessionStorage.setItem("sp_admin_auth", "true");
-          sessionStorage.setItem("sp_admin_user", u);
+          sessionStorage.setItem("sp_admin_user", "demo");
           unlock();
-          toast("Logged in as " + u, "success");
-        } else {
-          if (passwordInput) {
-            passwordInput.classList.add("is-invalid");
-            passwordInput.value = "";
-            passwordInput.focus();
-          }
-          toast("Invalid username or password. Please try again.", "error");
         }
       });
     }
@@ -84,9 +83,13 @@
     var logoutBtn = document.getElementById("admin-logout-btn");
     if (logoutBtn) {
       logoutBtn.addEventListener("click", function () {
+        if (LIVE) {
+          var sess = SP.ops.session();
+          window.location.href = sess && sess.logout_url ? sess.logout_url : window.location.href;
+          return;
+        }
         sessionStorage.removeItem("sp_admin_auth");
         sessionStorage.removeItem("sp_admin_user");
-        if (passwordInput) passwordInput.value = "";
         if (lockOverlay) {
           lockOverlay.style.display = "flex";
         } else {
@@ -119,19 +122,6 @@
       }
     });
 
-    // Quick Login click helper
-    var quickPass = document.getElementById("quick-passcode-btn");
-    if (quickPass) {
-      quickPass.addEventListener("click", function () {
-        if (usernameInput) usernameInput.value = "admin";
-        if (passwordInput) passwordInput.value = "pukare2026";
-        sessionStorage.setItem("sp_admin_auth", "true");
-        sessionStorage.setItem("sp_admin_user", "admin");
-        unlock();
-        toast("Logged in as admin", "success");
-      });
-    }
-
     // Always start with all modals closed
     closeAllModals();
 
@@ -144,11 +134,65 @@
     bindBackupActions();
   }
 
+  /* ------------------------------------------------------------ sign-in */
+  function showLock(o) {
+    if (lockSub && o.sub) lockSub.textContent = o.sub;
+    if (signinBtn) {
+      signinBtn.textContent = o.button || "";
+      signinBtn.hidden = !o.button;
+      signinBtn.disabled = !o.action;
+    }
+    if (lockHint && o.hint) lockHint.textContent = o.hint;
+    lockAction = o.action || null;
+    if (lockOverlay) lockOverlay.style.display = "flex";
+  }
+
+  function checkSession() {
+    showLock({ sub: "Checking your sign-in\u2026", button: "Please wait\u2026" });
+    SP.ops.loadSession().then(function () {
+      unlock();
+    }).catch(function (err) {
+      var d = err.data || {};
+      if (err.status === 401 && d.login_url) {
+        showLock({
+          sub: "Sign in with your Foundation staff account to manage Billing, Inventory, and CMS controls.",
+          button: "Sign In to Console \u2192",
+          hint: "Authorized personnel only \u2022 Two-factor sign-in",
+          action: function () { window.location.href = d.login_url; }
+        });
+      } else if (err.status === 403 && d.logout_url) {
+        showLock({
+          sub: err.message,
+          button: "Sign out \u2192",
+          action: function () { window.location.href = d.logout_url; }
+        });
+      } else {
+        showLock({
+          sub: err.message || "Something went wrong.",
+          button: "Try again \u2192",
+          action: checkSession
+        });
+      }
+    });
+  }
+
+  /* Hide the tabs this account can't use */
+  function applyPermissions() {
+    if (!LIVE) return;
+    var areaOf = { billing: "orders", inventory: "inventory", cms: "content", enquiries: "enquiries", backup: "settings" };
+    navItems.forEach(function (btn) {
+      var area = areaOf[btn.getAttribute("data-admin-tab")];
+      if (area && !SP.ops.can(area)) btn.hidden = true;
+    });
+  }
+
   function unlock() {
     if (lockOverlay) lockOverlay.style.display = "none";
-    var user = sessionStorage.getItem("sp_admin_user") || "admin";
+    var sess = LIVE ? SP.ops.session() : null;
+    var user = sess ? sess.user.name : (sessionStorage.getItem("sp_admin_user") || "demo");
     var badge = document.querySelector(".admin-sidebar__badge");
-    if (badge) badge.textContent = "Admin (" + user + ")";
+    if (badge) badge.textContent = (LIVE ? "" : "Demo \u2022 ") + user;
+    applyPermissions();
     loadCustomCategories();
     refreshCategoryDropdowns();
     switchTab("overview");

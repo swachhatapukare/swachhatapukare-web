@@ -17,6 +17,7 @@
 <script defer src="assets/js/blog-data.js"></script>
 <script defer src="assets/js/utils.js"></script>
 <script defer src="assets/js/store.js"></script>
+<script defer src="assets/js/admin-api.js"></script>
 <script defer src="assets/js/admin.js"></script>
 </head>
 <body class="admin-body">
@@ -26,19 +27,11 @@
   <div class="admin-lock-card">
     <img class="admin-lock-card__logo" src="assets/logo-full.png" alt="SwachhataPukare Logo">
     <h1 class="admin-lock-card__title">Operations Portal</h1>
-    <p class="admin-lock-card__sub">Sign in with staff credentials to manage Billing, Inventory, and CMS controls.</p>
+    <p class="admin-lock-card__sub" id="admin-lock-sub">Sign in with your Foundation staff account to manage Billing, Inventory, and CMS controls.</p>
     <form class="admin-lock-form" id="admin-lock-form">
-      <div class="admin-lock-field">
-        <label class="admin-lock-label" for="admin-username-input">Username</label>
-        <input type="text" class="admin-lock-input" id="admin-username-input" placeholder="admin" autofocus required autocomplete="username" value="admin">
-      </div>
-      <div class="admin-lock-field">
-        <label class="admin-lock-label" for="admin-password-input">Password</label>
-        <input type="password" class="admin-lock-input" id="admin-password-input" placeholder="••••••••" required autocomplete="current-password">
-      </div>
-      <button type="submit" class="btn btn--primary btn--full" style="padding: 0.85rem; font-size: 0.95rem;">Sign In to Console &rarr;</button>
+      <button type="submit" class="btn btn--primary btn--full" id="admin-signin-btn" style="padding: 0.85rem; font-size: 0.95rem;">Sign In to Console &rarr;</button>
     </form>
-    <p class="admin-lock-hint">Authorized personnel only &bull; Default: <code id="quick-passcode-btn" style="cursor: pointer; text-decoration: underline; background: #F1F5F9; color: #0F172A; padding: 2px 6px; border-radius: 4px; font-weight: 600;" title="Click to auto-fill &amp; sign in">admin / pukare2026</code></p>
+    <p class="admin-lock-hint" id="admin-lock-hint">Authorized personnel only &bull; Two-factor sign-in</p>
   </div>
 </div>
 
