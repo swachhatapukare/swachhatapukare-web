@@ -30,6 +30,7 @@ Nothing in `backend/` is published to the static sites.
   - The answer contains no address, email or phone.
 - **Shipment box** on the order screen: courier, AWB and tracking link, shown on the tracking page. Staff can fill it by hand before Shiprocket is connected.
 - **Shiprocket tracking.** Once API credentials are set, live courier status and scan history are added to the tracking answer, cached for 30 minutes.
+- **Store settings.** The checklist also compares WooCommerce with the shop's prices and rules: India only, prices in whole rupees before GST, GST 5% on goods (not on shipping), ₹79 courier with free shipping from ₹999 after discount, Cash on Delivery up to ₹5,000, and the coupon `SWACHH10` (10% off). **Apply these store settings** sets them all in one click; clicking it again changes nothing. Different values can be set in `wp-config.php` (below).
 - **Setup checklist** at WooCommerce → SPF Headless.
 
 Tested on WordPress 7.2 with WooCommerce 11.3.2 (the same versions as the live install) and PHP 8.3 (local install):
@@ -39,7 +40,8 @@ Tested on WordPress 7.2 with WooCommerce 11.3.2 (the same versions as the live i
 - Cash on Delivery checkout creating an order;
 - tracking by email and by phone, wrong details, and the rate limit;
 - the shipment box save, including nonce and URL checks;
-- the Shiprocket response parser, against a sample response.
+- the Shiprocket response parser, against a sample response;
+- applying the store settings, twice, with every check passing.
 
 The live Shiprocket API calls themselves are untested until the API user exists (phase 3).
 
@@ -56,6 +58,12 @@ Add them above the line `/* That's all, stop editing! */`, using cPanel → File
 ```php
 // Extra browser origins allowed to call the API (comma-separated), e.g. for local testing:
 // define( 'SPF_ALLOWED_ORIGINS', 'http://localhost:8000' );
+
+// Store values (defaults shown; the shop pages show the same numbers from assets/js/config.js):
+// define( 'SPF_SHIPPING_FLAT', 79 );
+// define( 'SPF_FREE_SHIPPING_ABOVE', 999 );
+// define( 'SPF_GST_PERCENT', 5 );
+// define( 'SPF_COD_MAX', 5000 );
 
 // Phase 3 — Shiprocket API user (Shiprocket → Settings → API → Create API User):
 // define( 'SPF_SHIPROCKET_EMAIL', 'api-user@example.com' );

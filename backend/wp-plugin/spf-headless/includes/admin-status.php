@@ -48,6 +48,7 @@ function spf_status_page(): void {
 		);
 	}
 	echo '</tbody></table>';
+	spf_store_section();
 	echo '<h2>Sites allowed to call the API</h2><ul>';
 	foreach ( spf_allowed_origins() as $o ) {
 		echo '<li><code>' . esc_html( $o ) . '</code></li>';
