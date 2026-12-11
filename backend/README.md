@@ -32,7 +32,7 @@ Nothing in `backend/` is published to the static sites.
 - **Shiprocket tracking.** Once API credentials are set, live courier status and scan history are added to the tracking answer, cached for 30 minutes.
 - **Setup checklist** at WooCommerce → SPF Headless.
 
-Tested on WordPress 6.9 with WooCommerce 11.3 and PHP 8.3 (local install):
+Tested on WordPress 7.2 with WooCommerce 11.3.2 (the same versions as the live install) and PHP 8.3 (local install):
 - redirects, `robots.txt`, XML-RPC 403 and the user-list block;
 - CORS for allowed and foreign origins, including preflight;
 - a Store API cart with `Cart-Token`: simple and variable products;
