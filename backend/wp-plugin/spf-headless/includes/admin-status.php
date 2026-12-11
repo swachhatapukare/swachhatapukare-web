@@ -15,17 +15,18 @@ add_action(
 
 /** @return array<int, array{0:string,1:bool,2:string}> label, ok, how to fix */
 function spf_status_checks(): array {
-	$active = static fn( string $file ) => is_plugin_active( $file );
 	if ( ! function_exists( 'is_plugin_active' ) ) {
 		require_once ABSPATH . 'wp-admin/includes/plugin.php';
 	}
+	$active = static fn( string $file ) => is_plugin_active( $file );
 	return array(
 		array( 'Site address uses HTTPS', 0 === strpos( home_url(), 'https://' ), 'Settings → General: both addresses should start with https://' ),
 		array( 'Pretty permalinks', (bool) get_option( 'permalink_structure' ), 'Settings → Permalinks → Post name → Save' ),
 		array( 'Hidden from search engines', '0' === (string) get_option( 'blog_public' ), 'Settings → Reading → tick "Discourage search engines"' ),
 		array( 'WooCommerce active', class_exists( 'WooCommerce' ), 'Plugins → Add New → WooCommerce' ),
 		array( 'Currency is INR', function_exists( 'get_woocommerce_currency' ) && 'INR' === get_woocommerce_currency(), 'WooCommerce → Settings → General → Currency' ),
-		array( 'Two-factor login plugin active', $active( 'two-factor/two-factor.php' ), 'Plugins → Add New → "Two Factor", then turn it on in your profile' ),
+		array( 'Two-factor login available', $active( 'wordfence/wordfence.php' ) || $active( 'two-factor/two-factor.php' ), 'Install Wordfence Security, then Wordfence → Login Security → set up 2FA for every admin' ),
+		array( 'PHP 8.2 or newer', version_compare( PHP_VERSION, '8.2', '>=' ), 'cPanel → MultiPHP Manager → PHP 8.3 for this domain (PHP ' . PHP_VERSION . ' gets no more security fixes)' ),
 		array( 'Firewall plugin active (Wordfence)', $active( 'wordfence/wordfence.php' ), 'Plugins → Add New → "Wordfence Security"' ),
 		array( 'File editor disabled', defined( 'DISALLOW_FILE_EDIT' ) && DISALLOW_FILE_EDIT, '' ),
 		array( 'XML-RPC disabled', ! apply_filters( 'xmlrpc_enabled', true ), '' ),
@@ -47,6 +48,7 @@ function spf_status_page(): void {
 		);
 	}
 	echo '</tbody></table>';
+	spf_store_section();
 	echo '<h2>Sites allowed to call the API</h2><ul>';
 	foreach ( spf_allowed_origins() as $o ) {
 		echo '<li><code>' . esc_html( $o ) . '</code></li>';

@@ -225,8 +225,11 @@ window.SP = window.SP || {};
     var etaMax = new Date(now.getTime());
     etaMax.setDate(etaMax.getDate() + SP.config.DELIVERY_DAYS_MAX);
 
+    /* With the WooCommerce backend, payload.id is the server's order number
+       and payload.totals the amounts the server charged. */
+    var st = payload.totals || null;
     var order = {
-      id: nextOrderId(),
+      id: payload.id || nextOrderId(),
       placedAt: now.toISOString(),
       etaFrom: etaMin.toISOString(),
       etaTo: etaMax.toISOString(),
@@ -243,13 +246,14 @@ window.SP = window.SP || {};
           variantId: l.variantId
         };
       }),
-      subtotal: t.subtotal,
-      discount: t.discount,
+      subtotal: st ? st.subtotal : t.subtotal,
+      discount: st ? st.discount : t.discount,
       coupon: t.coupon,
-      shipping: t.shipping,
-      gst: t.gst,
+      shipping: st ? st.shipping : t.shipping,
+      gst: st ? st.gst : t.gst,
       gstPercent: t.gstPercent,
-      total: t.total,
+      total: st ? st.total : t.total,
+      server: !!payload.id,
       payment: {
         method: payload.method,
         status: payload.method === "cod" ? "due_on_delivery" : "paid"
