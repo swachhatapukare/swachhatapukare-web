@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" width="1600" height="1000" role="img" aria-label="Portrait placeholder for Mr. Pankaj Kumar Upadhyay">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="65%">
+      <stop offset="0%" stop-color="#EEF4FA"/>
+      <stop offset="65%" stop-color="#D9E6F2"/>
+      <stop offset="100%" stop-color="#C4D6E8"/>
+    </radialGradient>
+    <linearGradient id="sil" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#176BAE" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#0B2E4F" stop-opacity="0.32"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="1000" fill="url(#bg)"/>
+  <g fill="none" stroke="#176BAE" stroke-opacity="0.14" stroke-width="3">
+    <path d="M-80 840c220-70 380 60 600 0s380-70 600 0 380 60 600 0"/>
+    <path d="M-80 905c220-70 380 60 600 0s380-70 600 0 380 60 600 0"/>
+  </g>
+  <circle cx="800" cy="400" r="185" fill="#FFFFFF" fill-opacity="0.72" stroke="#176BAE" stroke-opacity="0.18" stroke-width="2"/>
+  <circle cx="800" cy="355" r="56" fill="url(#sil)"/>
+  <path d="M686 520c14-64 62-96 114-96s100 32 114 96" fill="url(#sil)"/>
+  <text x="800" y="675" text-anchor="middle" font-family="Georgia, serif" font-size="42" fill="#0B2E4F">Mr. Pankaj Kumar Upadhyay</text>
+  <text x="800" y="730" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="22" letter-spacing="4" fill="#53687C">OPERATIONS LEAD &amp; COORDINATOR · PHOTO COMING SOON</text>
+</svg>
