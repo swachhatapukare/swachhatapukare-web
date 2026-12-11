@@ -43,6 +43,11 @@ Tested on WordPress 7.2 with WooCommerce 11.3.2 (the same versions as the live i
 - the Shiprocket response parser, against a sample response;
 - applying the store settings, twice, with every check passing.
 
+The shop pages were also tested end to end against that install, with Playwright (`assets/js/api.js`):
+- Cash on Delivery checkout creating a real order, with the server total matching the page (with and without the coupon);
+- orders above the COD limit are blocked;
+- tracking by order number and mobile, including a courier and AWB entered in the Shipment box.
+
 The live Shiprocket API calls themselves are untested until the API user exists (phase 3).
 
 ### Install or update

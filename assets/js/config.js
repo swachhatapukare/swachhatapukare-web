@@ -18,6 +18,24 @@ SP.config = {
   // Shared by all three subdomains, so the main site can show the cart count.
   COOKIE_DOMAIN: ".swachhatapukare.com",
 
+  /* WooCommerce backend (cms.swachhatapukare.com). Used only where SITE_ROLE
+     is listed in BACKEND_ROLES: the published shop site. Local previews keep
+     the in-browser demo checkout and tracking. */
+  API_BASE: "https://cms.swachhatapukare.com/wp-json",
+  BACKEND_ROLES: ["shop"],
+  /* WooCommerce state codes for India, keyed by the checkout's state names */
+  STATE_CODES: {
+    "Andaman and Nicobar Islands": "AN", "Andhra Pradesh": "AP", "Arunachal Pradesh": "AR",
+    "Assam": "AS", "Bihar": "BR", "Chandigarh": "CH", "Chhattisgarh": "CT",
+    "Dadra and Nagar Haveli and Daman and Diu": "DH", "Delhi": "DL", "Goa": "GA",
+    "Gujarat": "GJ", "Haryana": "HR", "Himachal Pradesh": "HP", "Jammu and Kashmir": "JK",
+    "Jharkhand": "JH", "Karnataka": "KA", "Kerala": "KL", "Ladakh": "LA", "Lakshadweep": "LD",
+    "Madhya Pradesh": "MP", "Maharashtra": "MH", "Manipur": "MN", "Meghalaya": "ML",
+    "Mizoram": "MZ", "Nagaland": "NL", "Odisha": "OD", "Puducherry": "PY", "Punjab": "PB",
+    "Rajasthan": "RJ", "Sikkim": "SK", "Tamil Nadu": "TN", "Telangana": "TS", "Tripura": "TR",
+    "Uttar Pradesh": "UP", "Uttarakhand": "UK", "West Bengal": "WB"
+  },
+
   /* ------------------------------------------------------------------ brand */
   SITE_NAME: "SwachhataPukare Foundation",
   SITE_SHORT: "SwachhataPukare",

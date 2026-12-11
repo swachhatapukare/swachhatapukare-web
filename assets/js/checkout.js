@@ -7,6 +7,10 @@
   var form, emptyEl, wrapEl, itemsEl, totalsEl, placeBtn;
   var paymentMethod = "upi";
   var placing = false;
+  /* On the published shop site orders go to WooCommerce. Until Razorpay is
+     connected only Cash on Delivery is offered there. */
+  var backend = !!(SP.api && SP.api.enabled());
+  var PREPAID = ["upi", "card", "netbanking"];
 
   /* ------------------------------------------------------------ rendering */
   function renderSummary() {
@@ -74,7 +78,10 @@
       desc.textContent = "Not available for this order value.";
       notice.hidden = false;
       notice.textContent = "Cash on Delivery is available for orders up to " + SP.fmtINR(cfg.COD_MAX) +
-        ". This order total is " + SP.fmtINR(t.total) + " — please choose a prepaid option.";
+        ". This order total is " + SP.fmtINR(t.total) +
+        (backend
+          ? " — online payment is coming soon. For larger orders, please contact us."
+          : " — please choose a prepaid option.");
       if (paymentMethod === "cod") selectPayment("upi");
     } else {
       desc.textContent = "Pay when the order arrives (up to " + SP.fmtINR(cfg.COD_MAX) + ").";
@@ -90,11 +97,33 @@
       var selected = input.value === method && !input.disabled;
       if (label) label.classList.toggle("is-selected", selected);
       if (input.value === method && !input.disabled) input.checked = true;
+      if (input.disabled) input.checked = false;
     });
     if (!form.querySelector('input[name="payment"]:checked')) {
-      var upi = form.querySelector('input[value="upi"]');
-      if (upi) { upi.checked = true; selectPayment("upi"); }
+      var fallback = SP.qsa('input[name="payment"]', form).filter(function (input) {
+        return !input.disabled;
+      })[0];
+      if (fallback) { fallback.checked = true; selectPayment(fallback.value); }
+      else paymentMethod = "";
     }
+  }
+
+  /* Prepaid options stay visible but unavailable until Razorpay is live */
+  function disablePrepaid() {
+    PREPAID.forEach(function (method) {
+      var input = form.querySelector('input[name="payment"][value="' + method + '"]');
+      if (!input) return;
+      input.disabled = true;
+      input.checked = false;
+      var label = input.closest(".payment-option");
+      if (label) {
+        label.classList.add("payment-option--disabled");
+        label.classList.remove("is-selected");
+        var desc = label.querySelector(".payment-option__desc");
+        if (desc) desc.textContent = "Coming soon.";
+      }
+    });
+    selectPayment("cod");
   }
 
   /* ------------------------------------------------------------ validation */
@@ -109,7 +138,7 @@
     ["agree_terms", {
       fn: function () {
         var chk = form.querySelector('[name="agree_terms"]');
-        return (chk && chk.checked) ? "" : "You must agree to the Terms & Conditions and Privacy Policy to proceed.";
+        return (chk && chk.checked) ? true : "You must agree to the Terms & Conditions and Privacy Policy to proceed.";
       }
     }]
   ]);
@@ -129,9 +158,69 @@
     return { upi: "UPI", card: "Card", netbanking: "Net banking", cod: "Cash on Delivery" }[m] || m;
   }
 
+  /* ------------------------------------------- WooCommerce (shop site) */
+  function processingHtml(text) {
+    return '<div class="payment-state" data-payment-processing>' +
+      '<div class="spinner" role="status"><span class="visually-hidden">' + SP.esc(text) + "</span></div>" +
+      '<p class="form-note">' + SP.esc(text) + "</p>" +
+      "</div>";
+  }
+
+  function modalBody() {
+    return document.querySelector("#sp-modal-root .modal__body");
+  }
+
+  function backendFailed(err) {
+    placing = false;
+    SP.ui.closeModal();
+    SP.ui.toast((err && err.message) || "Something went wrong. Please try again.", "error");
+  }
+
+  function runBackendCod() {
+    var customer = collect();
+    var t = SP.store.totals();
+    SP.ui.modal({ title: "Confirm your order", html: processingHtml("Checking prices and delivery…") });
+
+    SP.api.prepareCheckout({ lines: t.lines, coupon: t.coupon, customer: customer }).then(function (session) {
+      var body = modalBody();
+      if (!body) { placing = false; return; }
+      var total = session.totals.total;
+      var codOffered = session.paymentMethods.indexOf("cod") !== -1;
+      if (!codOffered || total > cfg.COD_MAX) {
+        throw new SP.api.ApiError("Cash on Delivery is available for orders up to " + SP.fmtINR(cfg.COD_MAX) +
+          ". Online payment is coming soon; for larger orders, please contact us.");
+      }
+      body.innerHTML =
+        '<p>You are placing a <strong>Cash on Delivery</strong> order of <strong>' + SP.fmtINR(total) +
+        "</strong>. Pay when it arrives.</p>" +
+        '<div class="modal__actions">' +
+        '<button class="btn btn--secondary" type="button" data-action="modal-close">Cancel</button>' +
+        '<button class="btn btn--primary" type="button" id="confirm-cod">Place order</button>' +
+        "</div>";
+      placing = false;
+      var confirmBtn = document.getElementById("confirm-cod");
+      confirmBtn.focus();
+      confirmBtn.addEventListener("click", function () {
+        if (placing) return;
+        placing = true;
+        var b = modalBody();
+        if (b) b.innerHTML = processingHtml("Placing your order…");
+        SP.api.placeOrder(session, "cod").then(function (res) {
+          finishOrder({ id: res.orderId, totals: session.totals });
+        }).catch(backendFailed);
+      });
+    }).catch(backendFailed);
+  }
+
   function runPayment() {
     if (placing) return;
     placing = true;
+
+    if (backend) {
+      if (paymentMethod !== "cod") { placing = false; return; }
+      runBackendCod();
+      return;
+    }
 
     if (paymentMethod === "cod") {
       SP.ui.modal({
@@ -181,12 +270,13 @@
       var btn = document.getElementById("payment-continue");
       if (btn) {
         btn.focus();
-        btn.addEventListener("click", finishOrder);
+        btn.addEventListener("click", function () { finishOrder(); });
       }
     }, 1500);
   }
 
-  function finishOrder() {
+  function finishOrder(server) {
+    server = server && server.id ? server : null;
     var customer = collect();
     var address = {
       line: customer.address,
@@ -199,7 +289,9 @@
       method: paymentMethod,
       customer: { name: customer.name, phone: customer.phone, email: customer.email },
       address: address,
-      userId: user ? user.phone : null
+      userId: user ? user.phone : null,
+      id: server ? server.id : undefined,
+      totals: server ? server.totals : undefined
     });
     placing = false;
     if (!order) {
@@ -246,6 +338,7 @@
     placeBtn = document.getElementById("place-order");
 
     prefill();
+    if (backend) disablePrepaid();
     renderSummary();
 
     form.addEventListener("change", function (e) {
@@ -272,6 +365,10 @@
       var t = SP.store.totals();
       if (paymentMethod === "cod" && !codAllowed(t)) {
         SP.ui.toast("Cash on Delivery is not available for this order value.", "error");
+        return;
+      }
+      if (!paymentMethod) {
+        SP.ui.toast("Online payment is coming soon. For this order, please contact us.", "error");
         return;
       }
       runPayment();
