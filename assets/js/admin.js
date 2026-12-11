@@ -183,11 +183,19 @@
     if (SP.ops.can("inventory")) jobs.push(SP.opsData.loadCatalog());
     if (SP.ops.can("orders")) jobs.push(SP.opsData.loadOrders());
     if (SP.ops.can("content")) jobs.push(SP.opsData.loadContent());
+    if (SP.ops.can("enquiries")) jobs.push(SP.opsData.loadEnquiries({ status: "active" }), SP.opsData.loadMailStatus());
     if (currentTitle) currentTitle.textContent = "Loading\u2026";
     Promise.all(jobs).then(function () {
       liveLoaded = true;
       bindPublish();
       refreshCategoryDropdowns();
+      // A link from a notice email: admin.html?enquiry=123#enquiries
+      var linked = Number(SP.param("enquiry")) || 0;
+      if ((linked || window.location.hash === "#enquiries") && SP.ops.can("enquiries")) {
+        switchTab("enquiries");
+        if (linked) openEnquiry(linked);
+        return;
+      }
       switchTab(currentTab && currentTab !== "overview" ? currentTab : "overview");
     }).catch(liveError);
   }
@@ -307,7 +315,11 @@
     if (elOrders) elOrders.textContent = String(orders.length);
     if (elStock) elStock.textContent = String(products.length);
     if (elPosts) elPosts.textContent = String(posts.length);
-    if (elLeads) elLeads.textContent = String(enqs.length + bulks.length);
+    if (elLeads) {
+      elLeads.textContent = LIVE
+        ? String((SP.opsData.enquiries().counts || {}).active || 0)
+        : String(enqs.length + bulks.length);
+    }
 
     // Recent orders preview table (top 5)
     var recentOrdersTable = document.getElementById("overview-recent-orders");
@@ -2256,6 +2268,7 @@
 
   /* ==================================================== 5. ENQUIRIES PANEL */
   function renderEnquiries() {
+    if (LIVE) { renderEnquiriesLive(); return; }
     var general = (SP.store && SP.store.getEnquiries && SP.store.getEnquiries()) || [];
     var bulk = (SP.store && SP.store.getBulkEnquiries && SP.store.getBulkEnquiries()) || [];
 
@@ -2335,14 +2348,258 @@
     });
   }
 
+  /* ------------------------------------------- live CRM (WordPress) */
+  var ENQ_STATUS = { "new": "New", open: "Open", waiting: "Waiting on customer", resolved: "Resolved", spam: "Spam" };
+  var ENQ_KIND = { contact: "Contact form", bulk: "Corporate Bulk", email: "Email" };
+  var ENQ_BADGE = { "new": "info", open: "warning", waiting: "muted", resolved: "success", spam: "danger" };
+  var enqFilter = { status: "active", search: "" };
+  var enqOpen = null;
+
+  function when(iso) {
+    if (!iso) return "";
+    var d = new Date(iso);
+    return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) + ", " +
+      d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+  }
+
+  function renderEnquiriesLive() {
+    var data = SP.opsData.enquiries();
+    var counts = data.counts || {};
+    var bar = document.getElementById("enquiries-filter-bar");
+    if (bar) bar.hidden = false;
+    var sub = document.getElementById("enquiries-sub");
+    if (sub) sub.textContent = "Contact form, bulk-order requests and emails to the Foundation's inbox. Newest activity first.";
+    var inboxBtn = document.getElementById("enquiries-check-inbox");
+    var mail = SP.opsData.mailStatus();
+    if (inboxBtn) inboxBtn.hidden = !(mail && mail.enabled);
+    SP.qsa("[data-enq-count]").forEach(function (el) {
+      var n = counts[el.getAttribute("data-enq-count")] || 0;
+      el.textContent = n ? "(" + n + ")" : "";
+    });
+    SP.qsa("[data-enq-filter]").forEach(function (b) {
+      b.classList.toggle("is-active", b.getAttribute("data-enq-filter") === enqFilter.status);
+    });
+    var countEl = document.getElementById("enquiries-count");
+    if (countEl) countEl.textContent = String(counts["new"] || 0);
+
+    var tbody = document.getElementById("enquiries-table-body");
+    if (!tbody) return;
+    var items = data.items || [];
+    if (!items.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted" style="padding: 3rem;">' +
+        (enqFilter.search ? "No enquiries match that search." : "Nothing here.") + "</td></tr>";
+      return;
+    }
+    tbody.innerHTML = items.map(function (e) {
+      var waitingOnUs = e.last_from === "in" && e.status !== "resolved" && e.status !== "spam";
+      return (
+        "<tr>" +
+        '<td><span class="admin-badge admin-badge--' + (e.kind === "bulk" ? "warning" : "info") + '">' + SP.esc(ENQ_KIND[e.kind] || e.kind) + "</span>" +
+        '<br><span class="text-xs text-muted">' + SP.esc(when(e.updated)) + "</span></td>" +
+        '<td style="white-space:nowrap;"><strong class="font-mono">' + SP.esc(e.ref) + "</strong></td>" +
+        "<td><strong>" + SP.esc(e.name) + '</strong><br><span class="text-xs text-muted">' + SP.esc(e.company || e.email) + "</span></td>" +
+        '<td style="white-space:nowrap;">' + SP.esc(e.phone || "\u2014") + "</td>" +
+        '<td><span class="text-sm"><strong>' + SP.esc(e.subject) + "</strong><br>" + SP.esc(e.summary.slice(0, 90)) + (e.summary.length > 90 ? "\u2026" : "") + "</span></td>" +
+        '<td><span class="admin-badge admin-badge--' + (ENQ_BADGE[e.status] || "muted") + '">' + SP.esc(ENQ_STATUS[e.status] || e.status) + "</span>" +
+        (waitingOnUs && e.messages > 1 ? '<br><span class="text-xs" style="color:#B45309;">Customer replied</span>' : "") +
+        (e.owner ? '<br><span class="text-xs text-muted">' + SP.esc(e.owner.name) + "</span>" : "") + "</td>" +
+        '<td class="td-actions"><div class="adm-table-actions">' +
+        '<button class="adm-icon-btn" data-open-enquiry="' + e.id + '" title="Open conversation" aria-label="Open ' + SP.esc(e.ref) + '">' +
+        '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>' +
+        "</button>" +
+        "</div></td>" +
+        "</tr>"
+      );
+    }).join("");
+    tbody.querySelectorAll("[data-open-enquiry]").forEach(function (btn) {
+      btn.addEventListener("click", function () { openEnquiry(Number(btn.getAttribute("data-open-enquiry"))); });
+    });
+  }
+
+  function reloadEnquiries() {
+    return SP.opsData.loadEnquiries(enqFilter).then(function () {
+      renderEnquiriesLive();
+      renderOverview();
+    }, liveError);
+  }
+
+  function threadMarkup(t) {
+    var styles = {
+      "in": "background:#F8FAFC;border:1px solid var(--adm-border);",
+      out: "background:#EFF6FF;border:1px solid #BFDBFE;margin-left:2rem;",
+      note: "background:#FFFBEB;border:1px dashed #FCD34D;"
+    };
+    if (t.type === "event") {
+      return '<div class="text-xs text-muted" style="text-align:center;">' + SP.esc(when(t.at)) + " \u00b7 " +
+        SP.esc(t.body) + (t.by ? " (" + SP.esc(t.by) + ")" : "") + "</div>";
+    }
+    var label = t.type === "in" ? (t.by || "Customer") + (t.channel === "email" ? " \u00b7 by email" : " \u00b7 website form")
+      : t.type === "out" ? "Reply by " + (t.by || "staff") : "Internal note \u00b7 " + (t.by || "staff");
+    return (
+      '<div style="' + (styles[t.type] || "") + 'border-radius:8px;padding:0.7rem 0.9rem;">' +
+      '<div class="text-xs text-muted" style="display:flex;justify-content:space-between;gap:1rem;margin-bottom:0.3rem;">' +
+      "<strong>" + SP.esc(label) + "</strong><span>" + SP.esc(when(t.at)) + "</span></div>" +
+      '<div class="text-sm" style="white-space:pre-wrap;word-break:break-word;">' + SP.esc(t.body) + "</div></div>"
+    );
+  }
+
+  function fillEnquiry(e) {
+    enqOpen = e;
+    var set = function (id, value) { var el = document.getElementById(id); if (el) el.textContent = value; };
+    set("enq-ref", e.ref);
+    set("enq-received", when(e.received));
+    set("enq-name", e.name);
+    set("enq-company", e.company || "\u2014");
+    set("enq-kind", ENQ_KIND[e.kind] || e.kind);
+    var email = document.getElementById("enq-email");
+    email.textContent = e.email || "\u2014";
+    if (e.email) email.href = "mailto:" + e.email; else email.removeAttribute("href");
+    var phone = document.getElementById("enq-phone");
+    phone.textContent = e.phone || "\u2014";
+    if (e.phone) phone.href = "tel:+91" + e.phone; else phone.removeAttribute("href");
+
+    var d = e.details || {};
+    var lines = [];
+    (d.products || []).forEach(function (p) { lines.push(SP.esc(p.name) + " \u00d7 " + Number(p.qty)); });
+    if (d.required_by) lines.push("Required by " + SP.esc(d.required_by));
+    if (d.logo_name) lines.push("Logo file chosen: " + SP.esc(d.logo_name) + " (ask the customer to email it)");
+    document.getElementById("enq-details-wrap").hidden = !lines.length;
+    document.getElementById("enq-details").innerHTML = lines.join("<br>");
+
+    var thread = document.getElementById("enq-thread");
+    thread.innerHTML = (e.thread || []).map(threadMarkup).join("");
+    thread.scrollTop = thread.scrollHeight;
+
+    document.getElementById("enq-status").value = e.status;
+    var owner = document.getElementById("enq-owner");
+    owner.value = String(e.owner ? e.owner.id : 0);
+  }
+
+  function openEnquiry(id) {
+    var modal = document.getElementById("enquiry-modal");
+    Promise.all([SP.opsData.getEnquiry(id), SP.opsData.loadStaff()]).then(function (r) {
+      var owner = document.getElementById("enq-owner");
+      owner.innerHTML = '<option value="0">Unassigned</option>' + r[1].map(function (u) {
+        return '<option value="' + u.id + '">' + SP.esc(u.name) + "</option>";
+      }).join("");
+      document.getElementById("enq-message").value = "";
+      fillEnquiry(r[0]);
+      openModal(modal);
+    }).catch(liveError);
+  }
+
+  function enqAction(btn, label, job, done) {
+    if (!enqOpen || btn.disabled) return;
+    var orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = label;
+    job().then(function (e) {
+      if (e && e.ref) fillEnquiry(e);
+      if (done) done(e);
+      reloadEnquiries();
+    }).catch(liveError).then(function () {
+      btn.disabled = false;
+      btn.textContent = orig;
+    });
+  }
+
   function bindEnquiryActions() {
-    // Quick lead actions if needed
+    if (!LIVE) return;
+    SP.qsa("[data-enq-filter]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        enqFilter.status = b.getAttribute("data-enq-filter");
+        reloadEnquiries();
+      });
+    });
+    var search = document.getElementById("enquiries-search");
+    var timer = null;
+    if (search) {
+      search.addEventListener("input", function () {
+        clearTimeout(timer);
+        timer = setTimeout(function () {
+          enqFilter.search = search.value.trim();
+          reloadEnquiries();
+        }, 350);
+      });
+    }
+    var inboxBtn = document.getElementById("enquiries-check-inbox");
+    if (inboxBtn) {
+      inboxBtn.addEventListener("click", function () {
+        inboxBtn.disabled = true;
+        SP.opsData.checkInbox().then(function (r) {
+          var log = (r.log || []).filter(function (l) { return /added|new ENQ/.test(l); });
+          toast(r.ok ? (log.length ? log.length + " email(s) filed." : "No new enquiries in the inbox.") : "Inbox check failed: " + r.message, r.ok ? "success" : "error");
+          return reloadEnquiries();
+        }).catch(liveError).then(function () { inboxBtn.disabled = false; });
+      });
+    }
+
+    var message = document.getElementById("enq-message");
+    document.getElementById("enq-send-reply").addEventListener("click", function () {
+      var body = message.value.trim();
+      if (!body) { toast("Write the reply first.", "error"); return; }
+      if (!confirm("Send this reply by email to " + enqOpen.email + "?")) return;
+      enqAction(this, "Sending\u2026", function () { return SP.opsData.replyEnquiry(enqOpen.id, body); }, function () {
+        message.value = "";
+        toast("Reply sent to " + enqOpen.email + ".", "success");
+      });
+    });
+    document.getElementById("enq-add-note").addEventListener("click", function () {
+      var body = message.value.trim();
+      if (!body) { toast("Write the note first.", "error"); return; }
+      enqAction(this, "Saving\u2026", function () { return SP.opsData.noteEnquiry(enqOpen.id, body); }, function () {
+        message.value = "";
+        toast("Note saved.", "success");
+      });
+    });
+    document.getElementById("enq-save").addEventListener("click", function () {
+      var change = {
+        status: document.getElementById("enq-status").value,
+        owner: Number(document.getElementById("enq-owner").value) || 0
+      };
+      enqAction(this, "Saving\u2026", function () { return SP.opsData.updateEnquiry(enqOpen.id, change); }, function () {
+        toast("Enquiry " + enqOpen.ref + " updated.", "success");
+      });
+    });
+    document.getElementById("enq-delete").addEventListener("click", function () {
+      if (!confirm("Delete " + enqOpen.ref + "? To keep it out of the list but on record, set the status to Spam or Resolved instead.")) return;
+      var ref = enqOpen.ref;
+      enqAction(this, "Deleting\u2026", function () { return SP.opsData.deleteEnquiry(enqOpen.id); }, function () {
+        closeAllModals();
+        toast(ref + " deleted.", "success");
+      });
+    });
   }
 
   /* ======================================================= 6. BACKUP PANEL */
   function bindBackupActions() {
     // Export complete backup
     var downloadBtn = document.getElementById("backup-download-btn");
+    if (LIVE) {
+      // Live: the archive comes from WordPress; demo data has no place here.
+      var seed = document.getElementById("backup-seed-btn");
+      if (seed) seed.hidden = true;
+      var intro = document.querySelector("#panel-backup .admin-card__body > p");
+      if (intro) {
+        intro.textContent = "Download a JSON archive of the live data: orders, enquiries with their conversations, products, articles and site content. " +
+          "Full backups of the website files and database are made by the hosting (cPanel \u2192 Backups).";
+      }
+      if (downloadBtn) {
+        downloadBtn.addEventListener("click", function () {
+          var label = downloadBtn.textContent;
+          downloadBtn.disabled = true;
+          downloadBtn.textContent = "Preparing\u2026";
+          SP.ops.get("/spf/v1/backup").then(function (dump) {
+            downloadBlob(JSON.stringify(dump, null, 2), "swachhatapukare_backup_" + new Date().toISOString().slice(0, 10) + ".json", "application/json");
+            toast("Backup downloaded: " + dump.orders.length + " orders, " + dump.enquiries.length + " enquiries.", "success");
+          }).catch(liveError).then(function () {
+            downloadBtn.disabled = false;
+            downloadBtn.textContent = label;
+          });
+        });
+      }
+      return;
+    }
     if (downloadBtn) {
       downloadBtn.addEventListener("click", function () {
         var dump = {

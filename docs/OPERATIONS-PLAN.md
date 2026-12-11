@@ -52,11 +52,13 @@ Shiprocket and Razorpay are on hold. Everything here works without them, and bot
 
 ## Order of work
 
-1. Sign-in bridge and roles; remove the public passwords.
-2. Inventory and catalogue (products, categories, stock, images).
-3. Orders, statuses and automatic GST invoices.
-4. Content store and blog, gallery, impact and foundation, plus the GitHub sync with WebP.
-5. CRM for the contact and bulk-order forms; email sending through Zoho.
-6. Overview dashboard, then CRM email intake.
+All six steps are built and tested locally (plugin 0.3.0). Shiprocket and Razorpay are on hold.
 
-Each step ships as a plugin update plus site changes, tested on a local copy of WordPress first.
+1. ✓ Sign-in bridge and roles; remove the public passwords.
+2. ✓ Inventory and catalogue (products, categories, stock, images).
+3. ✓ Orders, statuses and automatic GST invoices.
+4. ✓ Content store and blog, gallery, impact and foundation, plus the GitHub sync with WebP.
+5. ✓ CRM for the contact and bulk-order forms; email sending through Zoho.
+6. ✓ Overview figures from live data, data archive, CRM email intake.
+
+To switch them on: install the 0.3.0 plugin, then add `SPF_GITHUB_TOKEN`, `SPF_SMTP_USER` / `SPF_SMTP_PASS` and later `SPF_IMAP_ENABLE` to `wp-config.php` (see `backend/README.md`).

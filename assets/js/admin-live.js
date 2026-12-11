@@ -480,7 +480,42 @@
     return ops.post("/spf/v1/publish", {}).then(function (st) { publish = st; return st; });
   }
 
+  /* ------------------------------------------------------------ enquiries */
+  var enquiries = { items: [], counts: {}, total: 0 };
+  var staff = null;
+  var mail = null;
+
+  function loadEnquiries(filter) {
+    filter = filter || {};
+    var q = "?per_page=100&status=" + encodeURIComponent(filter.status || "active") +
+      (filter.search ? "&search=" + encodeURIComponent(filter.search) : "");
+    return ops.get("/spf/v1/enquiries" + q).then(function (r) {
+      enquiries = r;
+      return r;
+    });
+  }
+
+  function loadStaff() {
+    if (staff) return Promise.resolve(staff);
+    return ops.get("/spf/v1/staff").then(function (list) { staff = list; return list; });
+  }
+
+  function loadMailStatus() {
+    return ops.get("/spf/v1/mail-intake").then(function (st) { mail = st; return st; }, function () { return null; });
+  }
+
   SP.opsData = {
+    loadEnquiries: loadEnquiries,
+    enquiries: function () { return enquiries; },
+    getEnquiry: function (id) { return ops.get("/spf/v1/enquiries/" + id); },
+    updateEnquiry: function (id, change) { return ops.request("PATCH", "/spf/v1/enquiries/" + id, change); },
+    replyEnquiry: function (id, body) { return ops.post("/spf/v1/enquiries/" + id + "/reply", { body: body }); },
+    noteEnquiry: function (id, body) { return ops.post("/spf/v1/enquiries/" + id + "/notes", { body: body }); },
+    deleteEnquiry: function (id) { return ops.del("/spf/v1/enquiries/" + id); },
+    loadStaff: loadStaff,
+    loadMailStatus: loadMailStatus,
+    mailStatus: function () { return mail; },
+    checkInbox: function () { return ops.post("/spf/v1/mail-intake", {}); },
     loadContent: loadContent,
     savePageCopy: savePageCopy,
     resetPageCopy: function (key) { return putSection("copy/" + key, null); },

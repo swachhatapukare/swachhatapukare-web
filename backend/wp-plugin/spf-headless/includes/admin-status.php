@@ -30,7 +30,11 @@ function spf_status_checks(): array {
 		array( 'Firewall plugin active (Wordfence)', $active( 'wordfence/wordfence.php' ), 'Plugins → Add New → "Wordfence Security"' ),
 		array( 'File editor disabled', defined( 'DISALLOW_FILE_EDIT' ) && DISALLOW_FILE_EDIT, '' ),
 		array( 'XML-RPC disabled', ! apply_filters( 'xmlrpc_enabled', true ), '' ),
-		array( 'Shiprocket API user set', spf_shiprocket_configured(), 'Phase 3: add SPF_SHIPROCKET_EMAIL / SPF_SHIPROCKET_PASSWORD to wp-config.php' ),
+		array( 'Images saved as WebP', wp_image_editor_supports( array( 'mime_type' => 'image/webp' ) ), 'Ask MilesWeb support to enable WebP in PHP GD or Imagick' ),
+		array( 'Website publishing (GitHub token)', defined( 'SPF_GITHUB_TOKEN' ) && SPF_GITHUB_TOKEN, 'Add SPF_GITHUB_TOKEN to wp-config.php (see backend/README.md)' ),
+		array( 'Email sent through Zoho (SMTP)', spf_smtp_configured(), 'Add SPF_SMTP_USER / SPF_SMTP_PASS to wp-config.php (see backend/README.md)' ),
+		array( 'Email replies read into the CRM', (bool) spf_imap_settings(), "Add define( 'SPF_IMAP_ENABLE', true ); to wp-config.php once SMTP works" ),
+		array( 'Shiprocket API user set', spf_shiprocket_configured(), 'On hold: add SPF_SHIPROCKET_EMAIL / SPF_SHIPROCKET_PASSWORD to wp-config.php' ),
 	);
 }
 
@@ -48,6 +52,7 @@ function spf_status_page(): void {
 		);
 	}
 	echo '</tbody></table>';
+	spf_mail_test_section();
 	spf_store_section();
 	echo '<h2>Sites allowed to call the API</h2><ul>';
 	foreach ( spf_allowed_origins() as $o ) {
@@ -55,3 +60,52 @@ function spf_status_page(): void {
 	}
 	echo '</ul><p>Order tracking endpoint: <code>' . esc_html( rest_url( 'spf/v1/track' ) ) . '</code></p></div>';
 }
+
+/* ------------------------------------------------------------ test email */
+
+function spf_mail_test_section(): void {
+	$result = get_transient( 'spf_mail_test_' . get_current_user_id() );
+	echo '<h2>Email</h2>';
+	if ( is_array( $result ) ) {
+		delete_transient( 'spf_mail_test_' . get_current_user_id() );
+		printf(
+			'<div class="notice notice-%s inline"><p>%s</p></div>',
+			$result['ok'] ? 'success' : 'error',
+			esc_html( $result['message'] )
+		);
+	}
+	echo '<p>Sending as <code>' . esc_html( spf_mail_from() ) . '</code> via ' .
+		( spf_smtp_configured() ? 'Zoho SMTP' : 'the server (not SMTP yet)' ) . '. New enquiries are announced to <code>' . esc_html( spf_enquiry_inbox() ) . '</code>.</p>';
+	$last = get_option( 'spf_imap_last' );
+	if ( is_array( $last ) ) {
+		echo '<p>Mailbox last checked ' . esc_html( human_time_diff( (int) $last['at'] ) ) . ' ago: ' .
+			esc_html( $last['ok'] ? 'OK' : 'failed' ) . ' — ' . esc_html( (string) end( $last['log'] ) ) . '</p>';
+	}
+	echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+	wp_nonce_field( 'spf_mail_test' );
+	echo '<input type="hidden" name="action" value="spf_mail_test">';
+	submit_button( 'Send a test email to ' . wp_get_current_user()->user_email, 'secondary', 'submit', false );
+	echo '</form>';
+}
+
+add_action(
+	'admin_post_spf_mail_test',
+	static function () {
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_die( 'Not allowed.' );
+		}
+		check_admin_referer( 'spf_mail_test' );
+		$to   = wp_get_current_user()->user_email;
+		$sent = spf_send_mail( $to, 'Test email from the SwachhataPukare backend', "This is a test.\n\nIf you can read it, the website can send email.\n" );
+		set_transient(
+			'spf_mail_test_' . get_current_user_id(),
+			array(
+				'ok'      => ! is_wp_error( $sent ),
+				'message' => is_wp_error( $sent ) ? 'Not sent: ' . $sent->get_error_message() : 'Sent to ' . $to . '. Check that inbox (and spam).',
+			),
+			300
+		);
+		wp_safe_redirect( wp_get_referer() ? wp_get_referer() : admin_url() );
+		exit;
+	}
+);

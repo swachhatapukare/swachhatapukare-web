@@ -547,10 +547,25 @@
           <div class="admin-card__header">
             <div>
               <h2 class="admin-card__title">Customer Enquiries &amp; Corporate Leads</h2>
-              <p class="text-xs text-muted" style="margin:2px 0 0;">Submissions received via Contact page and Bulk corporate orders form.</p>
+              <p class="text-xs text-muted" style="margin:2px 0 0;" id="enquiries-sub">Submissions received via Contact page and Bulk corporate orders form.</p>
             </div>
+            <button class="btn btn--outline btn--sm" id="enquiries-check-inbox" hidden>&#8635; Check inbox</button>
           </div>
           <div class="admin-card__body admin-card__body--flush">
+            <div class="admin-filter-bar" id="enquiries-filter-bar" hidden style="padding: 1rem 1.25rem 0;">
+              <div class="admin-filter-tabs">
+                <button class="admin-pill is-active" data-enq-filter="active">Active <span data-enq-count="active"></span></button>
+                <button class="admin-pill" data-enq-filter="new">New <span data-enq-count="new"></span></button>
+                <button class="admin-pill" data-enq-filter="waiting">Waiting on customer <span data-enq-count="waiting"></span></button>
+                <button class="admin-pill" data-enq-filter="resolved">Resolved</button>
+                <button class="admin-pill" data-enq-filter="all">All</button>
+                <button class="admin-pill" data-enq-filter="spam">Spam</button>
+              </div>
+              <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+                <label class="adm-label visually-hidden" for="enquiries-search">Search enquiries</label>
+                <input class="adm-input" id="enquiries-search" type="search" placeholder="Name, email, phone or ENQ-…" style="width: 240px; padding: 0.4rem 0.75rem; font-size: 0.85rem;">
+              </div>
+            </div>
             <div class="admin-table-wrap">
               <table class="admin-table">
                 <thead>
@@ -652,6 +667,57 @@
         </div>
 
         <a class="btn btn--outline btn--sm" id="modal-invoice-link" target="_blank">&#128424; Print Official Invoice</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================================================= ENQUIRY DETAIL MODAL -->
+<div class="admin-modal-backdrop" id="enquiry-modal" hidden style="display: none;">
+  <div class="admin-modal admin-modal--lg">
+    <div class="admin-modal__head">
+      <h3 class="admin-modal__title">Enquiry: <span class="font-mono text-primary" id="enq-ref"></span></h3>
+      <button class="btn btn--outline btn--xs" data-close-modal>&times;</button>
+    </div>
+    <div class="admin-modal__body">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;margin-bottom:1.25rem;background:#F8FAFC;padding:1rem;border-radius:8px;">
+        <div><span class="text-xs text-muted block">Received</span><strong id="enq-received"></strong></div>
+        <div><span class="text-xs text-muted block">Contact</span><strong id="enq-name"></strong></div>
+        <div><span class="text-xs text-muted block">Email</span><a id="enq-email"></a></div>
+        <div><span class="text-xs text-muted block">Phone</span><a id="enq-phone"></a></div>
+        <div><span class="text-xs text-muted block">Organisation</span><span id="enq-company"></span></div>
+        <div><span class="text-xs text-muted block">Source</span><span id="enq-kind"></span></div>
+        <div style="grid-column: 1/-1;" id="enq-details-wrap" hidden><span class="text-xs text-muted block">Requirement</span><div id="enq-details" class="text-sm"></div></div>
+      </div>
+
+      <h4 class="adm-label" style="margin: 0 0 0.5rem;">Conversation</h4>
+      <div id="enq-thread" style="display:flex;flex-direction:column;gap:0.6rem;max-height:340px;overflow-y:auto;padding-right:4px;"></div>
+
+      <div class="adm-form-group" style="margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--adm-border);">
+        <label class="adm-label" for="enq-message">Reply or note</label>
+        <textarea class="adm-textarea" id="enq-message" rows="5" style="width:100%;" placeholder="Write a reply to the customer, or an internal note for the team..."></textarea>
+        <div style="display:flex;gap:0.6rem;flex-wrap:wrap;margin-top:0.6rem;align-items:center;">
+          <button class="btn btn--primary btn--sm" id="enq-send-reply">Send reply by email</button>
+          <button class="btn btn--outline btn--sm" id="enq-add-note">Save as internal note</button>
+          <span class="text-xs text-muted" style="flex-basis:100%;">Replies go from the Foundation's mailbox with the reference in the subject, so the customer's answer comes back here.</span>
+        </div>
+      </div>
+
+      <div style="margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--adm-border); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+        <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
+          <label class="adm-label" for="enq-status" style="margin: 0;">Status:</label>
+          <select class="adm-select" id="enq-status" style="width: 190px;">
+            <option value="new">New</option>
+            <option value="open">Open</option>
+            <option value="waiting">Waiting on customer</option>
+            <option value="resolved">Resolved</option>
+            <option value="spam">Spam</option>
+          </select>
+          <label class="adm-label" for="enq-owner" style="margin: 0;">Owner:</label>
+          <select class="adm-select" id="enq-owner" style="width: 180px;"><option value="0">Unassigned</option></select>
+          <button class="btn btn--primary btn--sm" id="enq-save">Save</button>
+        </div>
+        <button class="btn btn--outline btn--sm" id="enq-delete" style="color:#B91C1C;">Delete</button>
       </div>
     </div>
   </div>
