@@ -176,6 +176,35 @@
     });
   }
 
+  /* Live mode: read everything this account may see, then draw the tab */
+  var liveLoaded = false;
+  function loadLiveData() {
+    var jobs = [];
+    if (SP.ops.can("inventory")) jobs.push(SP.opsData.loadCatalog());
+    if (currentTitle) currentTitle.textContent = "Loading\u2026";
+    Promise.all(jobs).then(function () {
+      liveLoaded = true;
+      refreshCategoryDropdowns();
+      switchTab(currentTab && currentTab !== "overview" ? currentTab : "overview");
+    }).catch(liveError);
+  }
+
+  function liveError(err) {
+    if (err && (err.code === "spf_signed_out" || err.status === 401)) {
+      checkSession();
+      return;
+    }
+    toast((err && err.message) || "Something went wrong. Please try again.", "error");
+  }
+
+  /* Disable a submit button while a save runs */
+  function busy(form, on) {
+    var btn = form && form.querySelector('[type="submit"]');
+    if (!btn) return;
+    if (on) { btn._label = btn.textContent; btn.textContent = "Saving\u2026"; btn.disabled = true; }
+    else { btn.disabled = false; if (btn._label) btn.textContent = btn._label; }
+  }
+
   /* Hide the tabs this account can't use */
   function applyPermissions() {
     if (!LIVE) return;
@@ -193,6 +222,10 @@
     var badge = document.querySelector(".admin-sidebar__badge");
     if (badge) badge.textContent = (LIVE ? "" : "Demo \u2022 ") + user;
     applyPermissions();
+    if (LIVE) {
+      loadLiveData();
+      return;
+    }
     loadCustomCategories();
     refreshCategoryDropdowns();
     switchTab("overview");
@@ -465,6 +498,7 @@
   }
 
   function loadCustomCategories() {
+    if (LIVE) return;
     try {
       var custom = JSON.parse(window.localStorage.getItem("sp_custom_categories") || "[]");
       if (Array.isArray(custom)) {
@@ -608,6 +642,11 @@
     var categoriesMap = {};
 
     products.forEach(function (p) {
+      if (LIVE && p.stock_qty == null) { // stock not tracked in WooCommerce
+        if (p.stock_status === "outofstock") outOfStockCount++;
+        if (p.category) categoriesMap[p.category] = true;
+        return;
+      }
       var q = p.stock_qty != null ? p.stock_qty : 25;
       totalStockUnits += q;
       if (q <= 0 || p.stock_status === "outofstock") {
@@ -632,7 +671,7 @@
 
     // Filter products
     var filtered = products.filter(function (p) {
-      var qty = p.stock_qty != null ? p.stock_qty : 25;
+      var qty = p.stock_qty != null ? p.stock_qty : (LIVE ? (p.stock_status === "outofstock" ? 0 : 999) : 25);
       var matchesStatus = true;
       if (inventoryFilter === "low") matchesStatus = (qty <= 5 && qty > 0);
       else if (inventoryFilter === "out") matchesStatus = (qty <= 0 || p.stock_status === "outofstock");
@@ -658,11 +697,12 @@
     }
 
     tbody.innerHTML = filtered.map(function (prod) {
-      var qty = prod.stock_qty != null ? prod.stock_qty : 25; // default healthy stock
-      var isLow = qty <= 5 && qty > 0;
-      var isOut = qty <= 0 || prod.stock_status === "outofstock";
-      var badgeClass = isOut ? "danger" : (isLow ? "warning" : "success");
-      var badgeLabel = isOut ? "Out of Stock" : (isLow ? "Low Stock (" + qty + ")" : "In Stock (" + qty + ")");
+      var untracked = LIVE && prod.stock_qty == null;
+      var qty = prod.stock_qty != null ? prod.stock_qty : (untracked ? 0 : 25); // demo: default healthy stock
+      var isLow = !untracked && qty <= 5 && qty > 0;
+      var isOut = (!untracked && qty <= 0) || prod.stock_status === "outofstock";
+      var badgeClass = isOut ? "danger" : (isLow ? "warning" : (untracked ? "muted" : "success"));
+      var badgeLabel = isOut ? "Out of Stock" : (isLow ? "Low Stock (" + qty + ")" : (untracked ? "Not tracked" : "In Stock (" + qty + ")"));
 
       var imgUrl = prod.image || ("assets/images/products/" + prod.slug + "-1.jpg");
       return (
@@ -680,11 +720,12 @@
         '  </div>' +
         '</td>' +
         '<td><span class="admin-badge admin-badge--muted">' + SP.esc(prod.category) + '</span></td>' +
-        '<td><strong>₹' + prod.price + '</strong></td>' +
+        '<td><strong>₹' + (SP.hasVariant(prod) ? SP.minPrice(prod) + "+" : prod.price) + '</strong>' +
+        (LIVE && prod.status && prod.status !== "publish" ? ' <span class="admin-badge admin-badge--muted">' + SP.esc(prod.status) + '</span>' : '') + '</td>' +
         '<td>' +
         '<div style="display:inline-flex;align-items:center;gap:0.4rem;">' +
         '<button class="btn btn--outline btn--xs" data-stock-mod="' + prod.id + '" data-delta="-1" aria-label="Decrease stock">-</button>' +
-        '<span style="min-width: 2.2rem; text-align: center; font-weight: 600;">' + qty + '</span>' +
+        '<span style="min-width: 2.2rem; text-align: center; font-weight: 600;">' + (untracked ? "\u2014" : qty) + '</span>' +
         '<button class="btn btn--outline btn--xs" data-stock-mod="' + prod.id + '" data-delta="1" aria-label="Increase stock">+</button>' +
         '</div>' +
         '</td>' +
@@ -722,6 +763,14 @@
   function modifyStock(prodId, delta) {
     var prod = SP.products.find(function (p) { return p.id === prodId; });
     if (!prod) return;
+    if (LIVE) {
+      var target = Math.max(0, (prod.stock_qty || 0) + delta);
+      SP.opsData.setStock(prodId, target).then(function (p) {
+        renderInventory();
+        toast(p.name + " stock set to " + p.stock_qty);
+      }).catch(liveError);
+      return;
+    }
     var current = prod.stock_qty != null ? prod.stock_qty : 25;
     var next = Math.max(0, current + delta);
     prod.stock_qty = next;
@@ -829,6 +878,17 @@
         if (!catName || !catName.trim()) return;
         catName = catName.trim();
 
+        if (LIVE) {
+          SP.opsData.createCategory(catName).then(function (cat) {
+            lastSelectedCategory = cat.name;
+            refreshCategoryDropdowns();
+            var sel = document.getElementById("prod-category");
+            if (sel) sel.value = cat.name;
+            toast("Category '" + cat.name + "' created and selected!");
+          }).catch(liveError);
+          return;
+        }
+
         var existing = (SP.categories && SP.categories()) || SP.config.CATEGORIES || [];
         var found = existing.find(function (c) { return (c.name || "").toLowerCase() === catName.toLowerCase(); });
         if (!found) {
@@ -871,6 +931,22 @@
         var dimensions = document.getElementById("prod-dimensions").value.trim();
         var desc = document.getElementById("prod-desc").value.trim();
         var image = (document.getElementById("prod-image") && document.getElementById("prod-image").value.trim()) || "";
+
+        if (LIVE) {
+          if (!name || !sku || !category) { toast("Name, SKU and category are required.", "error"); return; }
+          busy(form, true);
+          SP.opsData.saveProduct({
+            id: id, sku: sku, name: name, category: category, price: price, stock: stock,
+            dimensions: dimensions, description: desc, image: image
+          }).then(function (p) {
+            busy(form, false);
+            closeAllModals();
+            refreshCategoryDropdowns();
+            renderInventory();
+            toast((id ? "Saved " : "Added ") + p.name + ". The shop updates in a few minutes.");
+          }).catch(function (err) { busy(form, false); liveError(err); });
+          return;
+        }
 
         if (id) {
           // Editing existing
@@ -932,6 +1008,19 @@
         var existing = (SP.categories && SP.categories()) || SP.config.CATEGORIES || [];
         if (existing.some(function (c) { return (c.name || "").toLowerCase() === name.toLowerCase(); })) {
           toast("Category '" + name + "' already exists.", "error");
+          return;
+        }
+
+        if (LIVE) {
+          busy(catForm, true);
+          SP.opsData.createCategory(name).then(function (cat) {
+            busy(catForm, false);
+            closeAllModals();
+            lastSelectedCategory = cat.name;
+            refreshCategoryDropdowns();
+            renderInventory();
+            toast("Category '" + cat.name + "' saved.", "success");
+          }).catch(function (err) { busy(catForm, false); liveError(err); });
           return;
         }
 
@@ -1030,7 +1119,10 @@
       nameInput.value = prod.name;
       if (catInput) catInput.value = prod.category;
       priceInput.value = prod.price;
-      stockInput.value = prod.stock_qty != null ? prod.stock_qty : 25;
+      var perVariant = SP.hasVariant(prod);
+      priceInput.disabled = perVariant;
+      priceInput.title = perVariant ? "This product has variants; their prices are set in WooCommerce \u2192 Products." : "";
+      stockInput.value = prod.stock_qty != null ? prod.stock_qty : (LIVE ? 0 : 25);
       dimInput.value = prod.dimensions || "";
       descInput.value = prod.description || "";
       var existingImg = prod.image || ("assets/images/products/" + prod.slug + "-1.jpg");
@@ -1050,6 +1142,8 @@
           catInput.selectedIndex = 0;
         }
       }
+      priceInput.disabled = false;
+      priceInput.title = "";
       priceInput.value = 250;
       stockInput.value = 20;
       dimInput.value = '10" x 8"';
