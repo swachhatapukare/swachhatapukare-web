@@ -32,8 +32,9 @@ function spf_status_checks(): array {
 		array( 'XML-RPC disabled', ! apply_filters( 'xmlrpc_enabled', true ), '' ),
 		array( 'Images saved as WebP', wp_image_editor_supports( array( 'mime_type' => 'image/webp' ) ), 'Ask MilesWeb support to enable WebP in PHP GD or Imagick' ),
 		array( 'Website publishing (GitHub token)', defined( 'SPF_GITHUB_TOKEN' ) && SPF_GITHUB_TOKEN, 'Add SPF_GITHUB_TOKEN to wp-config.php (see backend/README.md)' ),
-		array( 'Email sent through Zoho (SMTP)', spf_smtp_configured(), 'Add SPF_SMTP_USER / SPF_SMTP_PASS to wp-config.php (see backend/README.md)' ),
-		array( 'Email replies read into the CRM', (bool) spf_imap_settings(), "Add define( 'SPF_IMAP_ENABLE', true ); to wp-config.php once SMTP works" ),
+		array( 'Shop email via Zoho (' . spf_mail_from( 'shop' ) . ')', spf_smtp_configured( 'shop' ), 'Add SPF_SHOP_MAIL_USER / SPF_SHOP_MAIL_PASS to wp-config.php (see backend/README.md)' ),
+		array( 'Enquiry email via Zoho (' . spf_mail_from( 'hello' ) . ')', spf_smtp_configured( 'hello' ), 'Add SPF_HELLO_MAIL_USER / SPF_HELLO_MAIL_PASS to wp-config.php (see backend/README.md)' ),
+		array( 'Email replies read into the CRM', (bool) spf_imap_settings(), "Add define( 'SPF_IMAP_ENABLE', true ); to wp-config.php once enquiry email works" ),
 		array( 'Shiprocket API user set', spf_shiprocket_configured(), 'On hold: add SPF_SHIPROCKET_EMAIL / SPF_SHIPROCKET_PASSWORD to wp-config.php' ),
 	);
 }
@@ -74,18 +75,27 @@ function spf_mail_test_section(): void {
 			esc_html( $result['message'] )
 		);
 	}
-	echo '<p>Sending as <code>' . esc_html( spf_mail_from() ) . '</code> via ' .
-		( spf_smtp_configured() ? 'Zoho SMTP' : 'the server (not SMTP yet)' ) . '. New enquiries are announced to <code>' . esc_html( spf_enquiry_inbox() ) . '</code>.</p>';
+	echo '<table class="widefat striped" style="max-width:900px"><tbody>';
+	foreach ( spf_mail_accounts() as $key => $acc ) {
+		printf(
+			'<tr><td>%s</td><td><code>%s</code></td><td>%s</td><td>%s</td></tr>',
+			esc_html( 'shop' === $key ? 'Order emails, invoices, everything else' : 'Enquiries: notices, acknowledgements, CRM replies' ),
+			esc_html( spf_mail_from( $key ) ),
+			esc_html( spf_smtp_configured( $key ) ? 'Zoho SMTP' : 'Server mail (not SMTP yet)' ),
+			'<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="margin:0">' .
+				wp_nonce_field( 'spf_mail_test', '_wpnonce', true, false ) .
+				'<input type="hidden" name="action" value="spf_mail_test"><input type="hidden" name="account" value="' . esc_attr( $key ) . '">' .
+				get_submit_button( 'Send a test to ' . wp_get_current_user()->user_email, 'secondary small', 'submit', false ) .
+			'</form>'
+		);
+	}
+	echo '</tbody></table>';
+	echo '<p>New enquiries are announced to <code>' . esc_html( spf_enquiry_inbox() ) . '</code>.</p>';
 	$last = get_option( 'spf_imap_last' );
 	if ( is_array( $last ) ) {
-		echo '<p>Mailbox last checked ' . esc_html( human_time_diff( (int) $last['at'] ) ) . ' ago: ' .
+		echo '<p>Enquiry inbox last checked ' . esc_html( human_time_diff( (int) $last['at'] ) ) . ' ago: ' .
 			esc_html( $last['ok'] ? 'OK' : 'failed' ) . ' — ' . esc_html( (string) end( $last['log'] ) ) . '</p>';
 	}
-	echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
-	wp_nonce_field( 'spf_mail_test' );
-	echo '<input type="hidden" name="action" value="spf_mail_test">';
-	submit_button( 'Send a test email to ' . wp_get_current_user()->user_email, 'secondary', 'submit', false );
-	echo '</form>';
 }
 
 add_action(
@@ -96,12 +106,18 @@ add_action(
 		}
 		check_admin_referer( 'spf_mail_test' );
 		$to   = wp_get_current_user()->user_email;
-		$sent = spf_send_mail( $to, 'Test email from the SwachhataPukare backend', "This is a test.\n\nIf you can read it, the website can send email.\n" );
+		$account = isset( $_POST['account'] ) && 'hello' === $_POST['account'] ? 'hello' : 'shop'; // phpcs:ignore WordPress.Security.NonceVerification
+		$sent    = spf_send_mail(
+			$to,
+			'Test email from ' . spf_mail_from( $account ),
+			"This is a test.\n\nIf you can read it, the website can send email from " . spf_mail_from( $account ) . ".\n",
+			array( 'account' => $account )
+		);
 		set_transient(
 			'spf_mail_test_' . get_current_user_id(),
 			array(
 				'ok'      => ! is_wp_error( $sent ),
-				'message' => is_wp_error( $sent ) ? 'Not sent: ' . $sent->get_error_message() : 'Sent to ' . $to . '. Check that inbox (and spam).',
+				'message' => is_wp_error( $sent ) ? 'Not sent from ' . spf_mail_from( $account ) . ': ' . $sent->get_error_message() : 'Sent from ' . spf_mail_from( $account ) . ' to ' . $to . '. Check that inbox (and spam).',
 			),
 			300
 		);

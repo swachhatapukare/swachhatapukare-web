@@ -128,9 +128,7 @@ function spf_seller_from_foundation( array $f ): void {
 	if ( ! empty( $f['gst'] ) ) {
 		$seller['gstin'] = strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', $f['gst'] ) );
 	}
-	if ( ! empty( $f['email'] ) ) {
-		$seller['email'] = $f['email'];
-	}
+	// Not the email: the Foundation's contact address is hello@, invoices give shop@.
 	if ( ! empty( $f['phone'] ) ) {
 		$seller['phone'] = $f['phone'];
 	}

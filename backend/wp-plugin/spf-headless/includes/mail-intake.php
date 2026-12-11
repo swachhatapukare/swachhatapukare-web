@@ -6,8 +6,8 @@
  *
  *   define( 'SPF_IMAP_ENABLE', true );
  *
- * Signs in with the SMTP mailbox and app password unless SPF_IMAP_USER /
- * SPF_IMAP_PASS are set. SPF_IMAP_HOST defaults to imap.zoho.in, port 993.
+ * Reads the enquiries mailbox (hello@), signing in with SPF_HELLO_MAIL_USER /
+ * SPF_HELLO_MAIL_PASS unless SPF_IMAP_USER / SPF_IMAP_PASS are set. SPF_IMAP_HOST defaults to imap.zoho.in, port 993.
  * SPF_IMAP_MODE 'replies' only takes [ENQ-…] replies (for a busy general
  * inbox); the default 'all' also opens enquiries for new emails.
  *
@@ -28,8 +28,9 @@ function spf_imap_settings(): ?array {
 	if ( ! defined( 'SPF_IMAP_ENABLE' ) || ! SPF_IMAP_ENABLE ) {
 		return null;
 	}
-	$user = defined( 'SPF_IMAP_USER' ) ? SPF_IMAP_USER : ( defined( 'SPF_SMTP_USER' ) ? SPF_SMTP_USER : '' );
-	$pass = defined( 'SPF_IMAP_PASS' ) ? SPF_IMAP_PASS : ( defined( 'SPF_SMTP_PASS' ) ? SPF_SMTP_PASS : '' );
+	$hello = spf_mail_account( 'hello' ); // the enquiries mailbox
+	$user  = defined( 'SPF_IMAP_USER' ) ? SPF_IMAP_USER : $hello['user'];
+	$pass  = defined( 'SPF_IMAP_PASS' ) ? SPF_IMAP_PASS : $hello['pass'];
 	if ( ! $user || ! $pass ) {
 		return null;
 	}
@@ -333,7 +334,7 @@ function spf_mail_parse( string $raw ): array {
 		$skip = 'mailing list';
 	} elseif ( ! is_email( $sender ) || preg_match( '/^(mailer-daemon|postmaster|no-?reply|do-?not-?reply)@/i', $sender ) ) {
 		$skip = 'no person to reply to';
-	} elseif ( in_array( $sender, array_map( 'strtolower', array( spf_mail_from(), spf_enquiry_inbox() ) ), true ) ) {
+	} elseif ( in_array( $sender, array_map( 'strtolower', array( spf_mail_from( 'shop' ), spf_mail_from( 'hello' ), spf_enquiry_inbox() ) ), true ) ) {
 		$skip = 'from our own address';
 	}
 
@@ -489,7 +490,7 @@ add_action(
 					'methods'             => 'GET',
 					'callback'            => static fn() => array(
 						'enabled' => (bool) spf_imap_settings(),
-						'smtp'    => spf_smtp_configured(),
+						'smtp'    => spf_smtp_configured( 'hello' ),
 						'last'    => get_option( 'spf_imap_last', null ),
 					),
 					'permission_callback' => spf_rest_can( 'enquiries' ),

@@ -21,11 +21,13 @@ function spf_seller(): array {
 		'address' => array( 'HIG-276, Ward No-15, Near Bank Of Baroda', 'Adityapur, Jamshedpur, Jharkhand 831013' ),
 		'gstin'   => '20ABHCS8922N1ZZ',
 		'state'   => 'JH',
-		'email'   => 'hello@swachhatapukare.com',
+		'email'   => 'shop@swachhatapukare.com',
 		'phone'   => '+91 92345 54945',
 	);
 	$stored = get_option( 'spf_seller', array() );
 	$seller = array_merge( $defaults, is_array( $stored ) ? array_filter( $stored ) : array() );
+	// Invoices are shop documents: they always give the shop mailbox.
+	$seller['email'] = function_exists( 'spf_mail_from' ) ? spf_mail_from( 'shop' ) : $defaults['email'];
 	foreach ( array( 'name', 'gstin', 'state' ) as $k ) {
 		$const = 'SPF_SELLER_' . strtoupper( $k );
 		if ( defined( $const ) ) {

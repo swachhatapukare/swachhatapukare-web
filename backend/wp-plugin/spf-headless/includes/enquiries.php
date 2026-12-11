@@ -240,7 +240,7 @@ function spf_enquiry_details_text( array $details ): string {
 
 function spf_enquiry_signature(): string {
 	$s = spf_seller();
-	return "—\n" . $s['name'] . "\n" . $s['phone'] . ' · ' . spf_mail_from() . "\nhttps://www.swachhatapukare.com";
+	return "—\n" . $s['name'] . "\n" . $s['phone'] . ' · ' . spf_mail_from( 'hello' ) . "\nhttps://www.swachhatapukare.com";
 }
 
 /** Tell the Foundation's inbox; acknowledge the customer. Failures go on the thread. */
@@ -277,6 +277,7 @@ function spf_enquiry_notify( int $id ): void {
 		'New ' . strtolower( $kinds[ $e['kind'] ] ?? 'enquiry' ) . ': ' . $e['subject'] . ' [' . $ref . ']',
 		$staff,
 		array(
+			'account'    => 'hello',
 			'tag'        => 'enquiry-notice',
 			'reply_to'   => $e['email'],
 			'reply_name' => $e['name'],
@@ -310,6 +311,7 @@ function spf_enquiry_notify( int $id ): void {
 		'We received your message [' . $ref . ']',
 		$ack,
 		array(
+			'account'  => 'hello',
 			'tag'      => 'enquiry-ack',
 			'reply_to' => spf_enquiry_inbox(),
 		)
@@ -587,6 +589,7 @@ function spf_enquiry_reply( WP_REST_Request $req ) {
 		'Re: ' . $subject . ' [' . spf_enquiry_ref( $id ) . ']',
 		$text,
 		array(
+			'account'  => 'hello',
 			'tag'      => 'enquiry-reply',
 			'personal' => true,
 			'reply_to' => spf_enquiry_inbox(),

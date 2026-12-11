@@ -31,7 +31,8 @@ Nothing in `backend/` is published to the static sites.
 - **Shipment box** on the order screen: courier, AWB and tracking link, shown on the tracking page. Staff can fill it by hand before Shiprocket is connected.
 - **Shiprocket tracking.** Once API credentials are set, live courier status and scan history are added to the tracking answer, cached for 30 minutes.
 - **Store settings.** The checklist also compares WooCommerce with the shop's prices and rules: India only, prices in whole rupees before GST, GST 5% on goods (not on shipping), ₹79 courier with free shipping from ₹999 after discount, Cash on Delivery up to ₹5,000, and the coupon `SWACHH10` (10% off). **Apply these store settings** sets them all in one click; clicking it again changes nothing. Different values can be set in `wp-config.php` (below).
-- **Setup checklist** at WooCommerce → SPF Headless, with a **Send a test email** button.
+- **Setup checklist** at WooCommerce → SPF Headless, with a **Send a test** button for each mailbox.
+- **Two mailboxes.** `shop@` sends order emails and invoices and receives WooCommerce's new, cancelled and failed order alerts (set by **Apply store settings**); invoices show `shop@`. `hello@` handles enquiries only: notices, acknowledgements, CRM replies, and the inbox the CRM reads.
 
 ### Operations Portal (since 0.3.0)
 
@@ -81,7 +82,7 @@ The portal and CRM (0.3.0) were tested the same way, with Playwright against the
 - both website forms creating enquiries (honeypot, validation, duplicates, rate limit, foreign sites refused), notices and acknowledgements sent through SMTP to a local mail catcher, a reply, a note, status and owner changes, search, filters and the email link into the portal;
 - email intake against a local IMAP server: a Gmail-style reply (quoted text removed), an Outlook reply with an attachment, a new email in Latin-1 HTML, and a newsletter, an automatic reply and the site's own notice all skipped; a second run importing nothing twice.
 
-The live Shiprocket API calls are untested until the API user exists (on hold). Zoho's own SMTP and IMAP servers are untested until the app password is in `wp-config.php`; use **Send a test email** and the portal's **Check inbox** to confirm them.
+The live Shiprocket API calls are untested until the API user exists (on hold). Zoho's own SMTP and IMAP servers are untested until the app passwords are in `wp-config.php`; use the **Send a test** buttons and the portal's **Check inbox** to confirm them.
 
 ### Install or update
 
@@ -106,15 +107,18 @@ Add them above the line `/* That's all, stop editing! */`, using cPanel → File
 // Website publishing: a GitHub fine-grained token (see below).
 // define( 'SPF_GITHUB_TOKEN', 'github_pat_...' );
 
-// Email through Zoho (order emails, invoice links, enquiry notices and replies).
-// Zoho Mail → Settings → Security → App Passwords → generate one for "Website".
-// define( 'SPF_SMTP_USER', 'hello@swachhatapukare.com' );
-// define( 'SPF_SMTP_PASS', '...' );
-// define( 'SPF_SMTP_HOST', 'smtp.zoho.in' );        // default
-// define( 'SPF_ENQUIRY_TO', 'hello@swachhatapukare.com' ); // where new enquiries are announced
+// Email through Zoho: two mailboxes, one app password each
+// (Zoho Mail → Settings → Security → App Passwords, signed in as that mailbox).
+// shop@ sends order emails, invoices and everything else WordPress sends:
+// define( 'SPF_SHOP_MAIL_USER', 'shop@swachhatapukare.com' );
+// define( 'SPF_SHOP_MAIL_PASS', '...' );
+// hello@ sends enquiry notices, acknowledgements and CRM replies:
+// define( 'SPF_HELLO_MAIL_USER', 'hello@swachhatapukare.com' );
+// define( 'SPF_HELLO_MAIL_PASS', '...' );
+// define( 'SPF_SMTP_HOST', 'smtp.zoho.in' );        // default, for both
 
-// Email replies into the CRM (IMAP must be on: Zoho Mail → Settings → Mail Accounts → IMAP Access).
-// Uses the SMTP mailbox and app password above.
+// Email replies into the CRM: reads the hello@ inbox with its app password above
+// (IMAP must be on: Zoho Mail → Settings → Mail Accounts → IMAP Access).
 // define( 'SPF_IMAP_ENABLE', true );
 // define( 'SPF_IMAP_MODE', 'replies' ); // only [ENQ-…] replies; default 'all' also files new emails
 
