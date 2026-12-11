@@ -3,11 +3,10 @@
 (function (SP) {
   "use strict";
 
-  var DEFAULT_USERS = {
-    "admin": "pukare2026",
-    "staff": "pukare2026",
-    "swachhata": "pukare2026"
-  };
+  /* Live mode (published shop): sign-in and data come from WordPress /
+     WooCommerce through SP.ops. Demo mode (local preview): sample data in
+     this browser only. */
+  var LIVE = !!(SP.ops && SP.ops.live());
   var currentTab = "overview";
   var ordersFilter = "all";
   var inventoryFilter = "all";
@@ -15,39 +14,39 @@
   var enquiriesFilter = "all";
 
   // Elements
-  var lockOverlay, usernameInput, passwordInput, lockForm;
+  var lockOverlay, lockForm, lockSub, lockHint, signinBtn;
+  var lockAction = null;
   var navItems, panels, currentTitle;
 
   function init() {
     lockOverlay = document.getElementById("admin-lock-overlay");
-    usernameInput = document.getElementById("admin-username-input");
-    passwordInput = document.getElementById("admin-password-input");
     lockForm = document.getElementById("admin-lock-form");
+    lockSub = document.getElementById("admin-lock-sub");
+    lockHint = document.getElementById("admin-lock-hint");
+    signinBtn = document.getElementById("admin-signin-btn");
     navItems = document.querySelectorAll("[data-admin-tab]");
     panels = document.querySelectorAll(".admin-panel");
     currentTitle = document.getElementById("admin-current-title");
 
-    // Check session auth
-    if (sessionStorage.getItem("sp_admin_auth") === "true") {
-      unlock();
-    } else if (lockForm) {
+    if (lockForm) {
       lockForm.addEventListener("submit", function (e) {
         e.preventDefault();
-        var u = (usernameInput && usernameInput.value ? usernameInput.value : "").trim().toLowerCase();
-        var p = (passwordInput && passwordInput.value ? passwordInput.value : "").trim();
-
-        if (DEFAULT_USERS[u] && DEFAULT_USERS[u] === p) {
+        if (lockAction) lockAction();
+      });
+    }
+    if (LIVE) {
+      checkSession();
+    } else if (sessionStorage.getItem("sp_admin_auth") === "true") {
+      unlock();
+    } else {
+      showLock({
+        sub: "Local preview: the console uses sample data kept in this browser only.",
+        button: "Open demo console \u2192",
+        hint: "Demo mode \u2022 Nothing is saved to the store",
+        action: function () {
           sessionStorage.setItem("sp_admin_auth", "true");
-          sessionStorage.setItem("sp_admin_user", u);
+          sessionStorage.setItem("sp_admin_user", "demo");
           unlock();
-          toast("Logged in as " + u, "success");
-        } else {
-          if (passwordInput) {
-            passwordInput.classList.add("is-invalid");
-            passwordInput.value = "";
-            passwordInput.focus();
-          }
-          toast("Invalid username or password. Please try again.", "error");
         }
       });
     }
@@ -84,9 +83,13 @@
     var logoutBtn = document.getElementById("admin-logout-btn");
     if (logoutBtn) {
       logoutBtn.addEventListener("click", function () {
+        if (LIVE) {
+          var sess = SP.ops.session();
+          window.location.href = sess && sess.logout_url ? sess.logout_url : window.location.href;
+          return;
+        }
         sessionStorage.removeItem("sp_admin_auth");
         sessionStorage.removeItem("sp_admin_user");
-        if (passwordInput) passwordInput.value = "";
         if (lockOverlay) {
           lockOverlay.style.display = "flex";
         } else {
@@ -119,19 +122,6 @@
       }
     });
 
-    // Quick Login click helper
-    var quickPass = document.getElementById("quick-passcode-btn");
-    if (quickPass) {
-      quickPass.addEventListener("click", function () {
-        if (usernameInput) usernameInput.value = "admin";
-        if (passwordInput) passwordInput.value = "pukare2026";
-        sessionStorage.setItem("sp_admin_auth", "true");
-        sessionStorage.setItem("sp_admin_user", "admin");
-        unlock();
-        toast("Logged in as admin", "success");
-      });
-    }
-
     // Always start with all modals closed
     closeAllModals();
 
@@ -144,11 +134,129 @@
     bindBackupActions();
   }
 
+  /* ------------------------------------------------------------ sign-in */
+  function showLock(o) {
+    if (lockSub && o.sub) lockSub.textContent = o.sub;
+    if (signinBtn) {
+      signinBtn.textContent = o.button || "";
+      signinBtn.hidden = !o.button;
+      signinBtn.disabled = !o.action;
+    }
+    if (lockHint && o.hint) lockHint.textContent = o.hint;
+    lockAction = o.action || null;
+    if (lockOverlay) lockOverlay.style.display = "flex";
+  }
+
+  function checkSession() {
+    showLock({ sub: "Checking your sign-in\u2026", button: "Please wait\u2026" });
+    SP.ops.loadSession().then(function () {
+      unlock();
+    }).catch(function (err) {
+      var d = err.data || {};
+      if (err.status === 401 && d.login_url) {
+        showLock({
+          sub: "Sign in with your Foundation staff account to manage Billing, Inventory, and CMS controls.",
+          button: "Sign In to Console \u2192",
+          hint: "Authorized personnel only \u2022 Two-factor sign-in",
+          action: function () { window.location.href = d.login_url; }
+        });
+      } else if (err.status === 403 && d.logout_url) {
+        showLock({
+          sub: err.message,
+          button: "Sign out \u2192",
+          action: function () { window.location.href = d.logout_url; }
+        });
+      } else {
+        showLock({
+          sub: err.message || "Something went wrong.",
+          button: "Try again \u2192",
+          action: checkSession
+        });
+      }
+    });
+  }
+
+  /* Live mode: read everything this account may see, then draw the tab */
+  var liveLoaded = false;
+  function loadLiveData() {
+    var jobs = [];
+    if (SP.ops.can("inventory")) jobs.push(SP.opsData.loadCatalog());
+    if (SP.ops.can("orders")) jobs.push(SP.opsData.loadOrders());
+    if (SP.ops.can("content")) jobs.push(SP.opsData.loadContent());
+    if (SP.ops.can("enquiries")) jobs.push(SP.opsData.loadEnquiries({ status: "active" }), SP.opsData.loadMailStatus());
+    if (currentTitle) currentTitle.textContent = "Loading\u2026";
+    Promise.all(jobs).then(function () {
+      liveLoaded = true;
+      bindPublish();
+      refreshCategoryDropdowns();
+      // A link from a notice email: admin.html?enquiry=123#enquiries
+      var linked = Number(SP.param("enquiry")) || 0;
+      if ((linked || window.location.hash === "#enquiries") && SP.ops.can("enquiries")) {
+        switchTab("enquiries");
+        if (linked) openEnquiry(linked);
+        return;
+      }
+      switchTab(currentTab && currentTab !== "overview" ? currentTab : "overview");
+    }).catch(liveError);
+  }
+
+  function liveError(err) {
+    if (err && (err.code === "spf_signed_out" || err.status === 401)) {
+      checkSession();
+      return;
+    }
+    toast((err && err.message) || "Something went wrong. Please try again.", "error");
+  }
+
+  function savedToast(what) {
+    toast(what + "." + SP.opsData.publishNote(), "success");
+  }
+
+  /* Disable a submit button while a save runs */
+  function busy(form, on) {
+    var btn = form && form.querySelector('[type="submit"]');
+    if (!btn) return;
+    if (on) { btn._label = btn.textContent; btn.textContent = "Saving\u2026"; btn.disabled = true; }
+    else { btn.disabled = false; if (btn._label) btn.textContent = btn._label; }
+  }
+
+  function bindPublish() {
+    var btn = document.getElementById("publish-now-btn");
+    if (!btn || !LIVE || !(SP.ops.can("content") || SP.ops.can("inventory"))) return;
+    btn.hidden = false;
+    if (btn._bound) return;
+    btn._bound = true;
+    btn.addEventListener("click", function () {
+      btn.disabled = true;
+      SP.opsData.publishNow().then(function (st) {
+        btn.disabled = false;
+        if (st.last && st.last.ok) toast("Publishing started. The website updates in about 3\u20135 minutes.", "success");
+        else toast("Publishing failed: " + ((st.last && st.last.error) || "unknown error"), "error");
+      }).catch(function (err) { btn.disabled = false; liveError(err); });
+    });
+  }
+
+  /* Hide the tabs this account can't use */
+  function applyPermissions() {
+    if (!LIVE) return;
+    var areaOf = { billing: "orders", inventory: "inventory", cms: "content", enquiries: "enquiries", backup: "settings" };
+    navItems.forEach(function (btn) {
+      var area = areaOf[btn.getAttribute("data-admin-tab")];
+      if (area && !SP.ops.can(area)) btn.hidden = true;
+    });
+  }
+
   function unlock() {
     if (lockOverlay) lockOverlay.style.display = "none";
-    var user = sessionStorage.getItem("sp_admin_user") || "admin";
+    var sess = LIVE ? SP.ops.session() : null;
+    var user = sess ? sess.user.name : (sessionStorage.getItem("sp_admin_user") || "demo");
     var badge = document.querySelector(".admin-sidebar__badge");
-    if (badge) badge.textContent = "Admin (" + user + ")";
+    if (badge) badge.textContent = (LIVE ? "" : "Demo \u2022 ") + user;
+    applyPermissions();
+    if (LIVE) {
+      loadLiveData();
+      return;
+    }
     loadCustomCategories();
     refreshCategoryDropdowns();
     switchTab("overview");
@@ -207,7 +315,11 @@
     if (elOrders) elOrders.textContent = String(orders.length);
     if (elStock) elStock.textContent = String(products.length);
     if (elPosts) elPosts.textContent = String(posts.length);
-    if (elLeads) elLeads.textContent = String(enqs.length + bulks.length);
+    if (elLeads) {
+      elLeads.textContent = LIVE
+        ? String((SP.opsData.enquiries().counts || {}).active || 0)
+        : String(enqs.length + bulks.length);
+    }
 
     // Recent orders preview table (top 5)
     var recentOrdersTable = document.getElementById("overview-recent-orders");
@@ -222,7 +334,7 @@
             '<td><strong class="font-mono">' + SP.esc(o.id) + '</strong></td>' +
             '<td>' + SP.esc(o.customer ? o.customer.name : "Guest") + '</td>' +
             '<td>' + SP.esc(o.placedAt ? new Date(o.placedAt).toLocaleDateString() : "") + '</td>' +
-            '<td><span class="admin-badge admin-badge--' + getStatusBadgeClass(o.status || "processing") + '">' + SP.esc(o.status || "Processing") + '</span></td>' +
+            '<td><span class="admin-badge admin-badge--' + getStatusBadgeClass(o.status || "processing") + '">' + SP.esc(statusLabel(o.status || "processing")) + '</span></td>' +
             '<td><strong>' + (SP.fmtINR ? SP.fmtINR(o.total) : "₹" + o.total) + '</strong></td>' +
             '</tr>'
           );
@@ -234,9 +346,11 @@
   /* ==================================================== 2. BILLING & ORDERS */
   function renderOrders() {
     var all = (SP.store && SP.store.getOrders()) || [];
+    var aliases = { delivered: "completed", "out-for-delivery": "shipped" };
     var filtered = all.filter(function (o) {
       if (ordersFilter === "all") return true;
-      return (o.status || "processing").toLowerCase() === ordersFilter;
+      var st = (o.status || "processing").toLowerCase();
+      return (aliases[st] || st) === ordersFilter;
     });
 
     var countEl = document.getElementById("orders-count");
@@ -263,14 +377,14 @@
         '<td><strong>' + SP.esc(order.customer ? order.customer.name : "Guest") + '</strong><br><span class="text-xs text-muted">' + SP.esc(order.customer ? order.customer.phone : "") + '</span></td>' +
         '<td>' + itemsCount + ' items</td>' +
         '<td><span class="admin-badge admin-badge--' + (payStatus === "paid" ? "success" : "warning") + '">' + SP.esc(payStatus.replace(/_/g, " ")) + '</span></td>' +
-        '<td><span class="admin-badge admin-badge--' + getStatusBadgeClass(status) + '">' + SP.esc(status) + '</span></td>' +
+        '<td><span class="admin-badge admin-badge--' + getStatusBadgeClass(status) + '">' + SP.esc(statusLabel(status)) + '</span></td>' +
         '<td><strong>' + (SP.fmtINR ? SP.fmtINR(order.total) : "₹" + order.total) + '</strong></td>' +
         '<td class="td-actions">' +
         '<div class="adm-table-actions">' +
         '<button class="adm-icon-btn" data-view-order="' + SP.esc(order.id) + '" title="Manage Order & Fulfillment" aria-label="Manage Order">' +
         '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>' +
         '</button>' +
-        '<a class="adm-icon-btn" href="invoice.html?id=' + encodeURIComponent(order.id) + '" target="_blank" title="Print Official Invoice" aria-label="Print Invoice">' +
+        '<a class="adm-icon-btn" href="' + SP.esc(invoiceLink(order)) + '" target="_blank" title="Print Official Invoice" aria-label="Print Invoice">' +
         '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>' +
         '</a>' +
         '</div>' +
@@ -337,6 +451,24 @@
       saveStatusBtn.addEventListener("click", function () {
         var orderId = saveStatusBtn.getAttribute("data-order-id");
         var newStatus = statusSelect.value;
+        if (LIVE) {
+          var order = SP.store.getOrder(orderId);
+          if (!order) return;
+          saveStatusBtn.disabled = true;
+          SP.opsData.updateOrder(order, {
+            status: newStatus,
+            courier: document.getElementById("order-courier").value.trim(),
+            awb: document.getElementById("order-awb").value.trim(),
+            tracking_url: document.getElementById("order-tracking-url").value.trim()
+          }).then(function (o) {
+            saveStatusBtn.disabled = false;
+            toast("Order " + o.id + " saved: " + statusLabel(o.status) + (o.invoiceNo ? " \u00b7 invoice " + o.invoiceNo : ""));
+            closeAllModals();
+            renderOrders();
+            renderOverview();
+          }).catch(function (err) { saveStatusBtn.disabled = false; liveError(err); });
+          return;
+        }
         if (orderId && SP.store && SP.store.updateOrder) {
           SP.store.updateOrder(orderId, { status: newStatus });
           toast("Order " + orderId + " updated to " + newStatus);
@@ -383,13 +515,21 @@
     document.getElementById("modal-order-total").textContent = SP.fmtINR ? SP.fmtINR(order.total) : "₹" + order.total;
 
     var statusSelect = document.getElementById("order-status-select");
-    if (statusSelect) statusSelect.value = order.status || "processing";
+    if (statusSelect) statusSelect.value = order.status === "delivered" ? "completed" : (order.status || "processing");
 
     var saveBtn = document.getElementById("save-order-status-btn");
     if (saveBtn) saveBtn.setAttribute("data-order-id", order.id);
 
     var invLink = document.getElementById("modal-invoice-link");
-    if (invLink) invLink.href = "invoice.html?id=" + encodeURIComponent(order.id);
+    if (invLink) invLink.href = invoiceLink(order);
+
+    var ship = order.shipment || {};
+    var shipBox = document.getElementById("modal-order-shipment");
+    if (shipBox) shipBox.hidden = !LIVE;
+    ["courier", "awb", "tracking_url"].forEach(function (k) {
+      var input = document.getElementById("order-" + k.replace("_", "-"));
+      if (input) input.value = ship[k] || "";
+    });
 
     openModal(modal);
   }
@@ -421,6 +561,7 @@
   }
 
   function loadCustomCategories() {
+    if (LIVE) return;
     try {
       var custom = JSON.parse(window.localStorage.getItem("sp_custom_categories") || "[]");
       if (Array.isArray(custom)) {
@@ -564,6 +705,11 @@
     var categoriesMap = {};
 
     products.forEach(function (p) {
+      if (LIVE && p.stock_qty == null) { // stock not tracked in WooCommerce
+        if (p.stock_status === "outofstock") outOfStockCount++;
+        if (p.category) categoriesMap[p.category] = true;
+        return;
+      }
       var q = p.stock_qty != null ? p.stock_qty : 25;
       totalStockUnits += q;
       if (q <= 0 || p.stock_status === "outofstock") {
@@ -588,7 +734,7 @@
 
     // Filter products
     var filtered = products.filter(function (p) {
-      var qty = p.stock_qty != null ? p.stock_qty : 25;
+      var qty = p.stock_qty != null ? p.stock_qty : (LIVE ? (p.stock_status === "outofstock" ? 0 : 999) : 25);
       var matchesStatus = true;
       if (inventoryFilter === "low") matchesStatus = (qty <= 5 && qty > 0);
       else if (inventoryFilter === "out") matchesStatus = (qty <= 0 || p.stock_status === "outofstock");
@@ -614,13 +760,14 @@
     }
 
     tbody.innerHTML = filtered.map(function (prod) {
-      var qty = prod.stock_qty != null ? prod.stock_qty : 25; // default healthy stock
-      var isLow = qty <= 5 && qty > 0;
-      var isOut = qty <= 0 || prod.stock_status === "outofstock";
-      var badgeClass = isOut ? "danger" : (isLow ? "warning" : "success");
-      var badgeLabel = isOut ? "Out of Stock" : (isLow ? "Low Stock (" + qty + ")" : "In Stock (" + qty + ")");
+      var untracked = LIVE && prod.stock_qty == null;
+      var qty = prod.stock_qty != null ? prod.stock_qty : (untracked ? 0 : 25); // demo: default healthy stock
+      var isLow = !untracked && qty <= 5 && qty > 0;
+      var isOut = (!untracked && qty <= 0) || prod.stock_status === "outofstock";
+      var badgeClass = isOut ? "danger" : (isLow ? "warning" : (untracked ? "muted" : "success"));
+      var badgeLabel = isOut ? "Out of Stock" : (isLow ? "Low Stock (" + qty + ")" : (untracked ? "Not tracked" : "In Stock (" + qty + ")"));
 
-      var imgUrl = prod.image || ("assets/images/products/" + prod.slug + "-1.jpg");
+      var imgUrl = SP.productImage(prod, 1);
       return (
         '<tr>' +
         '<td><strong class="font-mono">' + SP.esc(prod.sku) + '</strong></td>' +
@@ -636,11 +783,12 @@
         '  </div>' +
         '</td>' +
         '<td><span class="admin-badge admin-badge--muted">' + SP.esc(prod.category) + '</span></td>' +
-        '<td><strong>₹' + prod.price + '</strong></td>' +
+        '<td><strong>₹' + (SP.hasVariant(prod) ? SP.minPrice(prod) + "+" : prod.price) + '</strong>' +
+        (LIVE && prod.status && prod.status !== "publish" ? ' <span class="admin-badge admin-badge--muted">' + SP.esc(prod.status) + '</span>' : '') + '</td>' +
         '<td>' +
         '<div style="display:inline-flex;align-items:center;gap:0.4rem;">' +
         '<button class="btn btn--outline btn--xs" data-stock-mod="' + prod.id + '" data-delta="-1" aria-label="Decrease stock">-</button>' +
-        '<span style="min-width: 2.2rem; text-align: center; font-weight: 600;">' + qty + '</span>' +
+        '<span style="min-width: 2.2rem; text-align: center; font-weight: 600;">' + (untracked ? "\u2014" : qty) + '</span>' +
         '<button class="btn btn--outline btn--xs" data-stock-mod="' + prod.id + '" data-delta="1" aria-label="Increase stock">+</button>' +
         '</div>' +
         '</td>' +
@@ -678,6 +826,14 @@
   function modifyStock(prodId, delta) {
     var prod = SP.products.find(function (p) { return p.id === prodId; });
     if (!prod) return;
+    if (LIVE) {
+      var target = Math.max(0, (prod.stock_qty || 0) + delta);
+      SP.opsData.setStock(prodId, target).then(function (p) {
+        renderInventory();
+        toast(p.name + " stock set to " + p.stock_qty);
+      }).catch(liveError);
+      return;
+    }
     var current = prod.stock_qty != null ? prod.stock_qty : 25;
     var next = Math.max(0, current + delta);
     prod.stock_qty = next;
@@ -785,6 +941,17 @@
         if (!catName || !catName.trim()) return;
         catName = catName.trim();
 
+        if (LIVE) {
+          SP.opsData.createCategory(catName).then(function (cat) {
+            lastSelectedCategory = cat.name;
+            refreshCategoryDropdowns();
+            var sel = document.getElementById("prod-category");
+            if (sel) sel.value = cat.name;
+            toast("Category '" + cat.name + "' created and selected!");
+          }).catch(liveError);
+          return;
+        }
+
         var existing = (SP.categories && SP.categories()) || SP.config.CATEGORIES || [];
         var found = existing.find(function (c) { return (c.name || "").toLowerCase() === catName.toLowerCase(); });
         if (!found) {
@@ -827,6 +994,23 @@
         var dimensions = document.getElementById("prod-dimensions").value.trim();
         var desc = document.getElementById("prod-desc").value.trim();
         var image = (document.getElementById("prod-image") && document.getElementById("prod-image").value.trim()) || "";
+
+        if (LIVE) {
+          if (!name || !sku || !category) { toast("Name, SKU and category are required.", "error"); return; }
+          busy(form, true);
+          SP.opsData.saveProduct({
+            id: id, sku: sku, name: name, category: category, price: price, stock: stock,
+            dimensions: dimensions, description: desc, image: image,
+            hsn: (document.getElementById("prod-hsn") || {}).value || ""
+          }).then(function (p) {
+            busy(form, false);
+            closeAllModals();
+            refreshCategoryDropdowns();
+            renderInventory();
+            toast((id ? "Saved " : "Added ") + p.name + ". The shop updates in a few minutes.");
+          }).catch(function (err) { busy(form, false); liveError(err); });
+          return;
+        }
 
         if (id) {
           // Editing existing
@@ -888,6 +1072,19 @@
         var existing = (SP.categories && SP.categories()) || SP.config.CATEGORIES || [];
         if (existing.some(function (c) { return (c.name || "").toLowerCase() === name.toLowerCase(); })) {
           toast("Category '" + name + "' already exists.", "error");
+          return;
+        }
+
+        if (LIVE) {
+          busy(catForm, true);
+          SP.opsData.createCategory(name).then(function (cat) {
+            busy(catForm, false);
+            closeAllModals();
+            lastSelectedCategory = cat.name;
+            refreshCategoryDropdowns();
+            renderInventory();
+            toast("Category '" + cat.name + "' saved.", "success");
+          }).catch(function (err) { busy(catForm, false); liveError(err); });
           return;
         }
 
@@ -986,10 +1183,15 @@
       nameInput.value = prod.name;
       if (catInput) catInput.value = prod.category;
       priceInput.value = prod.price;
-      stockInput.value = prod.stock_qty != null ? prod.stock_qty : 25;
+      var perVariant = SP.hasVariant(prod);
+      priceInput.disabled = perVariant;
+      priceInput.title = perVariant ? "This product has variants; their prices are set in WooCommerce \u2192 Products." : "";
+      stockInput.value = prod.stock_qty != null ? prod.stock_qty : (LIVE ? 0 : 25);
       dimInput.value = prod.dimensions || "";
+      var hsnEdit = document.getElementById("prod-hsn");
+      if (hsnEdit) hsnEdit.value = prod.hsn || "";
       descInput.value = prod.description || "";
-      var existingImg = prod.image || ("assets/images/products/" + prod.slug + "-1.jpg");
+      var existingImg = SP.productImage(prod, 1);
       if (imgInput) imgInput.value = prod.image || "";
       updatePreview(existingImg);
     } else {
@@ -1006,9 +1208,13 @@
           catInput.selectedIndex = 0;
         }
       }
+      priceInput.disabled = false;
+      priceInput.title = "";
       priceInput.value = 250;
       stockInput.value = 20;
       dimInput.value = '10" x 8"';
+      var hsnNew = document.getElementById("prod-hsn");
+      if (hsnNew) hsnNew.value = "";
       descInput.value = "";
       if (imgInput) imgInput.value = "";
       updatePreview("");
@@ -1119,6 +1325,14 @@
         btn.addEventListener("click", function () {
           var id = btn.getAttribute("data-delete-post");
           if (confirm("Are you sure you want to delete this article?")) {
+            if (LIVE) {
+              SP.opsData.deletePost(id).then(function () {
+                renderCms();
+                renderOverview();
+                savedToast("Article moved to the bin");
+              }).catch(liveError);
+              return;
+            }
             if (SP.blog && SP.blog.deletePost) SP.blog.deletePost(id);
             toast("Article removed.");
             renderCms();
@@ -1130,7 +1344,7 @@
 
     // 3. Load custom impact metrics if stored
     try {
-      var savedImpact = JSON.parse(window.localStorage.getItem("sp_custom_impact") || "null");
+      var savedImpact = LIVE ? SP.opsData.impact() : JSON.parse(window.localStorage.getItem("sp_custom_impact") || "null");
       if (savedImpact) {
         if (savedImpact.drives) document.getElementById("impact-drives").value = savedImpact.drives;
         if (savedImpact.csr) document.getElementById("impact-csr").value = savedImpact.csr;
@@ -1169,13 +1383,16 @@
     } catch (e) { /* ignore */ }
 
     var list = CMS_PAGES.filter(function (p) {
+      // about.html is a fixed layout with no editable text slots, so in the
+      // live portal its entry would save text the website never shows.
+      if (LIVE && p.key === "about") return false;
       if (cmsFilter === "all") return true;
       return p.category === cmsFilter;
     });
 
     tbody.innerHTML = list.map(function (p) {
       var copy = (SP.config && SP.config.COPY && SP.config.COPY[p.key]) || {};
-      var isCustom = !!customCopy[p.key];
+      var isCustom = LIVE ? SP.opsData.isCustomPage(p.key) : !!customCopy[p.key];
       var secCount = (copy.sections && copy.sections.length) || 0;
       var headline = (copy.title || "—").replace(/\n/g, " ");
 
@@ -1541,6 +1758,14 @@
       btn.addEventListener("click", function () {
         var idx = Number(btn.getAttribute("data-del-gal"));
         if (!confirm("Are you sure you want to remove this photo from the living gallery?")) return;
+        if (LIVE) {
+          var remaining = SP.config.GALLERY.filter(function (g, i) { return i !== idx; });
+          SP.opsData.saveGallery(remaining).then(function () {
+            renderCmsGallery();
+            savedToast("Photo removed from the gallery");
+          }).catch(liveError);
+          return;
+        }
         SP.config.GALLERY.splice(idx, 1);
         try {
           window.localStorage.setItem("sp_custom_gallery", JSON.stringify(SP.config.GALLERY));
@@ -1551,7 +1776,18 @@
     });
   }
 
+  /* Gallery categories come from the site's own filter list */
+  function fillGalleryCategories() {
+    var sel = document.getElementById("gal-photo-category");
+    var cats = (SP.config.GALLERY_CATEGORIES || []).filter(function (c) { return c.id !== "all"; });
+    if (!sel || !cats.length) return;
+    sel.innerHTML = cats.map(function (c) {
+      return '<option value="' + SP.esc(c.id) + '">' + SP.esc(c.label) + "</option>";
+    }).join("");
+  }
+
   function openGalleryPhotoModal(idx) {
+    fillGalleryCategories();
     var modal = document.getElementById("gallery-photo-modal");
     if (!modal) return;
 
@@ -1731,6 +1967,18 @@
           }
         };
 
+        if (LIVE) {
+          busy(pageCmsForm, true);
+          SP.opsData.savePageCopy(pageKey, updatedCopy).then(function (saved) {
+            busy(pageCmsForm, false);
+            SP.config.COPY[pageKey] = Object.assign({}, getBaselineCopy()[pageKey] || {}, saved);
+            closeAllModals();
+            savedToast("Saved " + page.name);
+            renderCmsPages();
+          }).catch(function (err) { busy(pageCmsForm, false); liveError(err); });
+          return;
+        }
+
         if (!SP.config.COPY) SP.config.COPY = {};
         SP.config.COPY[pageKey] = Object.assign({}, SP.config.COPY[pageKey] || {}, updatedCopy);
 
@@ -1757,6 +2005,17 @@
         if (!page) return;
 
         if (!confirm("Reset '" + page.name + "' to factory default content? This will discard your custom changes.")) return;
+
+        if (LIVE) {
+          SP.opsData.resetPageCopy(pageKey).then(function () {
+            var base = getBaselineCopy();
+            if (base[pageKey]) SP.config.COPY[pageKey] = JSON.parse(JSON.stringify(base[pageKey]));
+            closeAllModals();
+            savedToast("'" + page.name + "' restored to its default text");
+            renderCmsPages();
+          }).catch(liveError);
+          return;
+        }
 
         try {
           var customCopy = JSON.parse(window.localStorage.getItem("sp_custom_copy") || "{}");
@@ -1801,6 +2060,16 @@
           hours: hours
         };
 
+        if (LIVE) {
+          busy(fdnForm, true);
+          SP.opsData.saveFoundation(fdnObj).then(function (saved) {
+            busy(fdnForm, false);
+            Object.assign(SP.config.FOUNDATION, saved || fdnObj);
+            savedToast("Foundation details saved (also used on new invoices)");
+          }).catch(function (err) { busy(fdnForm, false); liveError(err); });
+          return;
+        }
+
         if (!SP.config.FOUNDATION) SP.config.FOUNDATION = {};
         Object.assign(SP.config.FOUNDATION, fdnObj);
         window.localStorage.setItem("sp_custom_foundation", JSON.stringify(fdnObj));
@@ -1834,6 +2103,20 @@
           category: category,
           tint: "--c-cat-office"
         };
+
+        if (LIVE) {
+          var list = (SP.config.GALLERY || []).map(function (g) { return Object.assign({}, g); });
+          if (idxVal !== "" && !isNaN(Number(idxVal))) list[Number(idxVal)] = photoObj;
+          else list.unshift(photoObj);
+          busy(galForm, true);
+          SP.opsData.saveGallery(list).then(function () {
+            busy(galForm, false);
+            closeAllModals();
+            renderCmsGallery();
+            savedToast(idxVal !== "" ? "Photo updated" : "Photo added to the gallery");
+          }).catch(function (err) { busy(galForm, false); liveError(err); });
+          return;
+        }
 
         if (!SP.config.GALLERY) SP.config.GALLERY = [];
 
@@ -1891,6 +2174,18 @@
           featured: document.getElementById("post-featured").checked
         };
 
+        if (LIVE) {
+          busy(postForm, true);
+          SP.opsData.savePost(article).then(function () {
+            busy(postForm, false);
+            closeAllModals();
+            renderCms();
+            renderOverview();
+            savedToast("Article published");
+          }).catch(function (err) { busy(postForm, false); liveError(err); });
+          return;
+        }
+
         if (SP.blog && SP.blog.savePost) {
           SP.blog.savePost(article);
           toast("Article published successfully.");
@@ -1913,6 +2208,14 @@
           tedx: document.getElementById("impact-tedx").value,
           solar: document.getElementById("impact-solar").value
         };
+        if (LIVE) {
+          busy(impactForm, true);
+          SP.opsData.saveImpact(data).then(function () {
+            busy(impactForm, false);
+            savedToast("Impact counters saved");
+          }).catch(function (err) { busy(impactForm, false); liveError(err); });
+          return;
+        }
         window.localStorage.setItem("sp_custom_impact", JSON.stringify(data));
         toast("Homepage impact counters updated successfully.");
       });
@@ -1965,6 +2268,7 @@
 
   /* ==================================================== 5. ENQUIRIES PANEL */
   function renderEnquiries() {
+    if (LIVE) { renderEnquiriesLive(); return; }
     var general = (SP.store && SP.store.getEnquiries && SP.store.getEnquiries()) || [];
     var bulk = (SP.store && SP.store.getBulkEnquiries && SP.store.getBulkEnquiries()) || [];
 
@@ -2044,14 +2348,258 @@
     });
   }
 
+  /* ------------------------------------------- live CRM (WordPress) */
+  var ENQ_STATUS = { "new": "New", open: "Open", waiting: "Waiting on customer", resolved: "Resolved", spam: "Spam" };
+  var ENQ_KIND = { contact: "Contact form", bulk: "Corporate Bulk", email: "Email" };
+  var ENQ_BADGE = { "new": "info", open: "warning", waiting: "muted", resolved: "success", spam: "danger" };
+  var enqFilter = { status: "active", search: "" };
+  var enqOpen = null;
+
+  function when(iso) {
+    if (!iso) return "";
+    var d = new Date(iso);
+    return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) + ", " +
+      d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+  }
+
+  function renderEnquiriesLive() {
+    var data = SP.opsData.enquiries();
+    var counts = data.counts || {};
+    var bar = document.getElementById("enquiries-filter-bar");
+    if (bar) bar.hidden = false;
+    var sub = document.getElementById("enquiries-sub");
+    if (sub) sub.textContent = "Contact form, bulk-order requests and emails to the Foundation's inbox. Newest activity first.";
+    var inboxBtn = document.getElementById("enquiries-check-inbox");
+    var mail = SP.opsData.mailStatus();
+    if (inboxBtn) inboxBtn.hidden = !(mail && mail.enabled);
+    SP.qsa("[data-enq-count]").forEach(function (el) {
+      var n = counts[el.getAttribute("data-enq-count")] || 0;
+      el.textContent = n ? "(" + n + ")" : "";
+    });
+    SP.qsa("[data-enq-filter]").forEach(function (b) {
+      b.classList.toggle("is-active", b.getAttribute("data-enq-filter") === enqFilter.status);
+    });
+    var countEl = document.getElementById("enquiries-count");
+    if (countEl) countEl.textContent = String(counts["new"] || 0);
+
+    var tbody = document.getElementById("enquiries-table-body");
+    if (!tbody) return;
+    var items = data.items || [];
+    if (!items.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted" style="padding: 3rem;">' +
+        (enqFilter.search ? "No enquiries match that search." : "Nothing here.") + "</td></tr>";
+      return;
+    }
+    tbody.innerHTML = items.map(function (e) {
+      var waitingOnUs = e.last_from === "in" && e.status !== "resolved" && e.status !== "spam";
+      return (
+        "<tr>" +
+        '<td><span class="admin-badge admin-badge--' + (e.kind === "bulk" ? "warning" : "info") + '">' + SP.esc(ENQ_KIND[e.kind] || e.kind) + "</span>" +
+        '<br><span class="text-xs text-muted">' + SP.esc(when(e.updated)) + "</span></td>" +
+        '<td style="white-space:nowrap;"><strong class="font-mono">' + SP.esc(e.ref) + "</strong></td>" +
+        "<td><strong>" + SP.esc(e.name) + '</strong><br><span class="text-xs text-muted">' + SP.esc(e.company || e.email) + "</span></td>" +
+        '<td style="white-space:nowrap;">' + SP.esc(e.phone || "\u2014") + "</td>" +
+        '<td><span class="text-sm"><strong>' + SP.esc(e.subject) + "</strong><br>" + SP.esc(e.summary.slice(0, 90)) + (e.summary.length > 90 ? "\u2026" : "") + "</span></td>" +
+        '<td><span class="admin-badge admin-badge--' + (ENQ_BADGE[e.status] || "muted") + '">' + SP.esc(ENQ_STATUS[e.status] || e.status) + "</span>" +
+        (waitingOnUs && e.messages > 1 ? '<br><span class="text-xs" style="color:#B45309;">Customer replied</span>' : "") +
+        (e.owner ? '<br><span class="text-xs text-muted">' + SP.esc(e.owner.name) + "</span>" : "") + "</td>" +
+        '<td class="td-actions"><div class="adm-table-actions">' +
+        '<button class="adm-icon-btn" data-open-enquiry="' + e.id + '" title="Open conversation" aria-label="Open ' + SP.esc(e.ref) + '">' +
+        '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>' +
+        "</button>" +
+        "</div></td>" +
+        "</tr>"
+      );
+    }).join("");
+    tbody.querySelectorAll("[data-open-enquiry]").forEach(function (btn) {
+      btn.addEventListener("click", function () { openEnquiry(Number(btn.getAttribute("data-open-enquiry"))); });
+    });
+  }
+
+  function reloadEnquiries() {
+    return SP.opsData.loadEnquiries(enqFilter).then(function () {
+      renderEnquiriesLive();
+      renderOverview();
+    }, liveError);
+  }
+
+  function threadMarkup(t) {
+    var styles = {
+      "in": "background:#F8FAFC;border:1px solid var(--adm-border);",
+      out: "background:#EFF6FF;border:1px solid #BFDBFE;margin-left:2rem;",
+      note: "background:#FFFBEB;border:1px dashed #FCD34D;"
+    };
+    if (t.type === "event") {
+      return '<div class="text-xs text-muted" style="text-align:center;">' + SP.esc(when(t.at)) + " \u00b7 " +
+        SP.esc(t.body) + (t.by ? " (" + SP.esc(t.by) + ")" : "") + "</div>";
+    }
+    var label = t.type === "in" ? (t.by || "Customer") + (t.channel === "email" ? " \u00b7 by email" : " \u00b7 website form")
+      : t.type === "out" ? "Reply by " + (t.by || "staff") : "Internal note \u00b7 " + (t.by || "staff");
+    return (
+      '<div style="' + (styles[t.type] || "") + 'border-radius:8px;padding:0.7rem 0.9rem;">' +
+      '<div class="text-xs text-muted" style="display:flex;justify-content:space-between;gap:1rem;margin-bottom:0.3rem;">' +
+      "<strong>" + SP.esc(label) + "</strong><span>" + SP.esc(when(t.at)) + "</span></div>" +
+      '<div class="text-sm" style="white-space:pre-wrap;word-break:break-word;">' + SP.esc(t.body) + "</div></div>"
+    );
+  }
+
+  function fillEnquiry(e) {
+    enqOpen = e;
+    var set = function (id, value) { var el = document.getElementById(id); if (el) el.textContent = value; };
+    set("enq-ref", e.ref);
+    set("enq-received", when(e.received));
+    set("enq-name", e.name);
+    set("enq-company", e.company || "\u2014");
+    set("enq-kind", ENQ_KIND[e.kind] || e.kind);
+    var email = document.getElementById("enq-email");
+    email.textContent = e.email || "\u2014";
+    if (e.email) email.href = "mailto:" + e.email; else email.removeAttribute("href");
+    var phone = document.getElementById("enq-phone");
+    phone.textContent = e.phone || "\u2014";
+    if (e.phone) phone.href = "tel:+91" + e.phone; else phone.removeAttribute("href");
+
+    var d = e.details || {};
+    var lines = [];
+    (d.products || []).forEach(function (p) { lines.push(SP.esc(p.name) + " \u00d7 " + Number(p.qty)); });
+    if (d.required_by) lines.push("Required by " + SP.esc(d.required_by));
+    if (d.logo_name) lines.push("Logo file chosen: " + SP.esc(d.logo_name) + " (ask the customer to email it)");
+    document.getElementById("enq-details-wrap").hidden = !lines.length;
+    document.getElementById("enq-details").innerHTML = lines.join("<br>");
+
+    var thread = document.getElementById("enq-thread");
+    thread.innerHTML = (e.thread || []).map(threadMarkup).join("");
+    thread.scrollTop = thread.scrollHeight;
+
+    document.getElementById("enq-status").value = e.status;
+    var owner = document.getElementById("enq-owner");
+    owner.value = String(e.owner ? e.owner.id : 0);
+  }
+
+  function openEnquiry(id) {
+    var modal = document.getElementById("enquiry-modal");
+    Promise.all([SP.opsData.getEnquiry(id), SP.opsData.loadStaff()]).then(function (r) {
+      var owner = document.getElementById("enq-owner");
+      owner.innerHTML = '<option value="0">Unassigned</option>' + r[1].map(function (u) {
+        return '<option value="' + u.id + '">' + SP.esc(u.name) + "</option>";
+      }).join("");
+      document.getElementById("enq-message").value = "";
+      fillEnquiry(r[0]);
+      openModal(modal);
+    }).catch(liveError);
+  }
+
+  function enqAction(btn, label, job, done) {
+    if (!enqOpen || btn.disabled) return;
+    var orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = label;
+    job().then(function (e) {
+      if (e && e.ref) fillEnquiry(e);
+      if (done) done(e);
+      reloadEnquiries();
+    }).catch(liveError).then(function () {
+      btn.disabled = false;
+      btn.textContent = orig;
+    });
+  }
+
   function bindEnquiryActions() {
-    // Quick lead actions if needed
+    if (!LIVE) return;
+    SP.qsa("[data-enq-filter]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        enqFilter.status = b.getAttribute("data-enq-filter");
+        reloadEnquiries();
+      });
+    });
+    var search = document.getElementById("enquiries-search");
+    var timer = null;
+    if (search) {
+      search.addEventListener("input", function () {
+        clearTimeout(timer);
+        timer = setTimeout(function () {
+          enqFilter.search = search.value.trim();
+          reloadEnquiries();
+        }, 350);
+      });
+    }
+    var inboxBtn = document.getElementById("enquiries-check-inbox");
+    if (inboxBtn) {
+      inboxBtn.addEventListener("click", function () {
+        inboxBtn.disabled = true;
+        SP.opsData.checkInbox().then(function (r) {
+          var log = (r.log || []).filter(function (l) { return /added|new ENQ/.test(l); });
+          toast(r.ok ? (log.length ? log.length + " email(s) filed." : "No new enquiries in the inbox.") : "Inbox check failed: " + r.message, r.ok ? "success" : "error");
+          return reloadEnquiries();
+        }).catch(liveError).then(function () { inboxBtn.disabled = false; });
+      });
+    }
+
+    var message = document.getElementById("enq-message");
+    document.getElementById("enq-send-reply").addEventListener("click", function () {
+      var body = message.value.trim();
+      if (!body) { toast("Write the reply first.", "error"); return; }
+      if (!confirm("Send this reply by email to " + enqOpen.email + "?")) return;
+      enqAction(this, "Sending\u2026", function () { return SP.opsData.replyEnquiry(enqOpen.id, body); }, function () {
+        message.value = "";
+        toast("Reply sent to " + enqOpen.email + ".", "success");
+      });
+    });
+    document.getElementById("enq-add-note").addEventListener("click", function () {
+      var body = message.value.trim();
+      if (!body) { toast("Write the note first.", "error"); return; }
+      enqAction(this, "Saving\u2026", function () { return SP.opsData.noteEnquiry(enqOpen.id, body); }, function () {
+        message.value = "";
+        toast("Note saved.", "success");
+      });
+    });
+    document.getElementById("enq-save").addEventListener("click", function () {
+      var change = {
+        status: document.getElementById("enq-status").value,
+        owner: Number(document.getElementById("enq-owner").value) || 0
+      };
+      enqAction(this, "Saving\u2026", function () { return SP.opsData.updateEnquiry(enqOpen.id, change); }, function () {
+        toast("Enquiry " + enqOpen.ref + " updated.", "success");
+      });
+    });
+    document.getElementById("enq-delete").addEventListener("click", function () {
+      if (!confirm("Delete " + enqOpen.ref + "? To keep it out of the list but on record, set the status to Spam or Resolved instead.")) return;
+      var ref = enqOpen.ref;
+      enqAction(this, "Deleting\u2026", function () { return SP.opsData.deleteEnquiry(enqOpen.id); }, function () {
+        closeAllModals();
+        toast(ref + " deleted.", "success");
+      });
+    });
   }
 
   /* ======================================================= 6. BACKUP PANEL */
   function bindBackupActions() {
     // Export complete backup
     var downloadBtn = document.getElementById("backup-download-btn");
+    if (LIVE) {
+      // Live: the archive comes from WordPress; demo data has no place here.
+      var seed = document.getElementById("backup-seed-btn");
+      if (seed) seed.hidden = true;
+      var intro = document.querySelector("#panel-backup .admin-card__body > p");
+      if (intro) {
+        intro.textContent = "Download a JSON archive of the live data: orders, enquiries with their conversations, products, articles and site content. " +
+          "Full backups of the website files and database are made by the hosting (cPanel \u2192 Backups).";
+      }
+      if (downloadBtn) {
+        downloadBtn.addEventListener("click", function () {
+          var label = downloadBtn.textContent;
+          downloadBtn.disabled = true;
+          downloadBtn.textContent = "Preparing\u2026";
+          SP.ops.get("/spf/v1/backup").then(function (dump) {
+            downloadBlob(JSON.stringify(dump, null, 2), "swachhatapukare_backup_" + new Date().toISOString().slice(0, 10) + ".json", "application/json");
+            toast("Backup downloaded: " + dump.orders.length + " orders, " + dump.enquiries.length + " enquiries.", "success");
+          }).catch(liveError).then(function () {
+            downloadBtn.disabled = false;
+            downloadBtn.textContent = label;
+          });
+        });
+      }
+      return;
+    }
     if (downloadBtn) {
       downloadBtn.addEventListener("click", function () {
         var dump = {
@@ -2162,10 +2710,24 @@
   function getStatusBadgeClass(status) {
     status = (status || "").toLowerCase();
     if (status === "delivered" || status === "completed") return "success";
-    if (status === "shipped") return "info";
-    if (status === "processing" || status === "pending") return "warning";
-    if (status === "cancelled") return "danger";
+    if (status === "shipped" || status === "packed" || status === "out-for-delivery") return "info";
+    if (status === "processing" || status === "pending" || status === "on-hold") return "warning";
+    if (status === "cancelled" || status === "refunded" || status === "failed") return "danger";
     return "muted";
+  }
+
+  var STATUS_LABELS = {
+    pending: "Pending payment", "on-hold": "On hold", processing: "Processing", packed: "Packed",
+    shipped: "Shipped", "out-for-delivery": "Out for delivery", completed: "Delivered", delivered: "Delivered",
+    cancelled: "Cancelled", refunded: "Refunded", failed: "Failed"
+  };
+  function statusLabel(status) {
+    return STATUS_LABELS[status] || status;
+  }
+
+  /* Live orders open the GST invoice; demo orders the in-browser one */
+  function invoiceLink(order) {
+    return LIVE ? "invoice.html?order=" + encodeURIComponent(order.id) : "invoice.html?id=" + encodeURIComponent(order.id);
   }
 
   function toast(message, type) {

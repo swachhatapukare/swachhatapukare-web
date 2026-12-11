@@ -11,7 +11,7 @@
       return (
         '<div class="order-item">' +
         SP.imgTag({
-          src: "assets/images/products/" + item.slug + "-1.jpg",
+          src: SP.productImage(SP.getProduct(item.slug) || { slug: item.slug }, 1),
           alt: "",
           name: item.name,
           tint: SP.config.categoryTint(item.category),
@@ -97,7 +97,7 @@
       "</dl>" +
       '<div class="btn-row">' +
       '<a class="btn btn--primary" href="' + trackHref + '">Track order</a>' +
-      '<a class="btn btn--secondary" href="invoice.html?id=' + encodeURIComponent(order.id) + '">Download invoice</a>' +
+      '<a class="btn btn--secondary" href="' + SP.esc(SP.store.invoiceHref(order)) + '">Download invoice</a>' +
       "</div>" +
       '<a class="link-btn" href="shop.html">Continue shopping</a>' +
       "</aside></div>";

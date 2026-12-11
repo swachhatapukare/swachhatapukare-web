@@ -222,6 +222,15 @@ SP.products = [
 ];
 
 /* ---------------------------------------------------------------- lookups */
+/* Photo n (1-based) of a product: CMS products carry their image list
+   (WebP); built-in ones use assets/images/products/<slug>-<n>.jpg. */
+SP.productImage = function (product, n) {
+  n = n || 1;
+  if (product && Array.isArray(product.images) && product.images.length) return product.images[n - 1] || "";
+  if (product && n === 1 && product.image) return product.image;
+  return "assets/images/products/" + (product ? product.slug : "") + "-" + n + ".jpg";
+};
+
 SP.getProduct = function (slug) {
   return SP.products.filter(function (p) { return p.slug === slug; })[0] || null;
 };
@@ -233,7 +242,7 @@ SP.getProductById = function (id) {
 SP.categories = function () {
   var base = (SP.config && SP.config.CATEGORIES) ? SP.config.CATEGORIES.slice() : [];
   try {
-    var custom = JSON.parse(window.localStorage.getItem("sp_custom_categories") || "[]");
+    var custom = (SP.config && SP.config.SITE_ROLE !== "local") ? null : JSON.parse(window.localStorage.getItem("sp_custom_categories") || "[]");
     if (Array.isArray(custom)) {
       custom.forEach(function (c) {
         if (!base.some(function (b) { return b.name === c.name || b.slug === c.slug; })) {
@@ -279,7 +288,7 @@ SP.relatedProducts = function (product, limit) {
 
 /* Merge custom products/inventory overrides saved from Admin Panel */
 try {
-  var customProds = JSON.parse(window.localStorage.getItem("sp_custom_products") || "[]");
+  var customProds = (SP.config && SP.config.SITE_ROLE !== "local") ? null : JSON.parse(window.localStorage.getItem("sp_custom_products") || "[]");
   if (Array.isArray(customProds) && customProds.length) {
     customProds.forEach(function (cp) {
       var idx = SP.products.findIndex(function (p) { return p.id === cp.id || p.sku === cp.sku; });

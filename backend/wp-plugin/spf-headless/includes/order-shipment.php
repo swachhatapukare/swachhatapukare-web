@@ -53,12 +53,10 @@ add_action(
 		if ( ! $order ) {
 			return;
 		}
+		$fields = array();
 		foreach ( array_keys( SPF_SHIPMENT_FIELDS ) as $key ) {
-			$raw   = isset( $_POST[ $key ] ) ? wp_unslash( $_POST[ $key ] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
-			$value = '_spf_tracking_url' === $key ? esc_url_raw( $raw ) : sanitize_text_field( $raw );
-			$order->update_meta_data( $key, $value );
+			$fields[ $key ] = isset( $_POST[ $key ] ) ? wp_unslash( $_POST[ $key ] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- sanitized in spf_save_shipment_fields()
 		}
-		$order->save();
-		delete_transient( 'spf_sr_trk_' . $order->get_id() );
+		spf_save_shipment_fields( $order, $fields );
 	}
 );

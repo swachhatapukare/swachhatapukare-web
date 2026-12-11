@@ -545,7 +545,7 @@ window.SP = window.SP || {};
       '<article class="mini-line">' +
       '<a class="mini-line__media" href="' + line.href + '" tabindex="-1" aria-hidden="true">' +
       SP.imgTag({
-        src: "assets/images/products/" + line.product.slug + "-1.jpg",
+        src: SP.productImage(line.product, 1),
         alt: "",
         name: line.product.name,
         tint: SP.config.categoryTint(line.category),
@@ -1114,7 +1114,7 @@ window.SP = window.SP || {};
       '<div class="card__media">' +
       (badges ? '<div class="card__badges">' + badges + "</div>" : "") +
       SP.imgTag({
-        src: product.image || ("assets/images/products/" + product.slug + "-1.jpg"),
+        src: SP.productImage(product, 1),
         alt: product.name + " — handcrafted product photo",
         name: product.name,
         tint: tint,

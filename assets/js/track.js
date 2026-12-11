@@ -75,7 +75,7 @@
       '<hr>' +
       '<div class="summary__row summary__row--total"><span>Total</span><strong>' + SP.fmtINR(order.total) + "</strong></div>" +
       '<div class="btn-row">' +
-      '<a class="btn btn--secondary btn--sm" href="invoice.html?id=' + encodeURIComponent(order.id) + '">View invoice</a>' +
+      '<a class="btn btn--secondary btn--sm" href="' + SP.esc(SP.store.invoiceHref(order)) + '">View invoice</a>' +
       '<a class="btn btn--ghost btn--sm" href="contact.html">Need help?</a>' +
       "</div>" +
       "</aside></div>"
@@ -111,11 +111,12 @@
   function serverSteps(o) {
     var sh = o.shipment || {};
     var cs = sh.current_status;
-    var delivered = o.status === "completed" || !!sh.delivered_at || test(/delivered/i, cs) && !test(/undelivered|not delivered/i, cs);
-    var out = delivered || test(/out for delivery/i, cs);
-    var shipped = out || test(/picked|transit|shipped|dispatch|reached|out for/i, cs) ||
+    var st = o.status;
+    var delivered = st === "completed" || !!sh.delivered_at || test(/delivered/i, cs) && !test(/undelivered|not delivered/i, cs);
+    var out = delivered || st === "out-for-delivery" || test(/out for delivery/i, cs);
+    var shipped = out || st === "shipped" || test(/picked|transit|shipped|dispatch|reached|out for/i, cs) ||
       (sh.events && sh.events.length > 0);
-    var packed = shipped || !!sh.awb;
+    var packed = shipped || st === "packed" || !!sh.awb;
     var done = { placed: true, packed: packed, shipped: shipped, out: out, delivered: delivered };
     var at = { placed: o.placed_at, delivered: sh.delivered_at || (o.status === "completed" ? o.completed_at : "") };
 
@@ -221,7 +222,7 @@
       "<hr>" +
       '<div class="summary__row summary__row--total"><span>Total</span><strong>' + SP.fmtINR(Number(o.total)) + "</strong></div>" +
       '<div class="btn-row">' +
-      (local ? '<a class="btn btn--secondary btn--sm" href="invoice.html?id=' + encodeURIComponent(local.id) + '">View invoice</a>' : "") +
+      (local ? '<a class="btn btn--secondary btn--sm" href="' + SP.esc(SP.store.invoiceHref(local)) + '">View invoice</a>' : "") +
       '<a class="btn btn--ghost btn--sm" href="contact.html">Need help?</a>' +
       "</div>" +
       "</aside></div>"

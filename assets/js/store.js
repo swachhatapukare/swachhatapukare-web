@@ -114,11 +114,16 @@ window.SP = window.SP || {};
 
   /* Resolved cart lines: product info + variant pricing */
   function cartLines() {
-    return getCart().map(function (line) {
+    return getCart().filter(function (line) {
+      return !!SP.getProductById(line.id); // skip products no longer sold
+    }).map(function (line) {
       var product = SP.getProductById(line.id);
       var variant = null;
       if (line.variantId && product.variants && product.variants.length) {
         variant = product.variants.filter(function (v) { return v.id === line.variantId; })[0] || null;
+        // Saved before the catalogue moved to the CMS: match the variant by name.
+        var oldName = !variant && SP.legacyVariantName ? SP.legacyVariantName(line.variantId) : "";
+        if (oldName) variant = product.variants.filter(function (v) { return v.name === oldName; })[0] || null;
       }
       var unit = variant ? variant.price : product.price;
       return {
@@ -126,6 +131,7 @@ window.SP = window.SP || {};
         id: line.id,
         variantId: line.variantId || "",
         variantName: variant ? variant.name : "",
+        variantSku: variant && variant.sku ? variant.sku : "",
         qty: line.qty,
         product: product,
         name: product.name + (variant ? " — " + variant.name : ""),
@@ -254,6 +260,7 @@ window.SP = window.SP || {};
       gstPercent: t.gstPercent,
       total: st ? st.total : t.total,
       server: !!payload.id,
+      serverKey: payload.key || "",
       payment: {
         method: payload.method,
         status: payload.method === "cod" ? "due_on_delivery" : "paid"
@@ -269,6 +276,15 @@ window.SP = window.SP || {};
     write(KEYS.lastOrder, order.id);
     clearCart();
     return order;
+  }
+
+  /* Invoice page link: WooCommerce orders open the GST invoice with the
+     order's secret key; demo orders use the in-browser invoice. */
+  function invoiceHref(order) {
+    if (order && order.server && order.serverKey) {
+      return "invoice.html?order=" + encodeURIComponent(order.id) + "&key=" + encodeURIComponent(order.serverKey);
+    }
+    return "invoice.html?id=" + encodeURIComponent(order ? order.id : "");
   }
 
   function lastOrderId() {
@@ -566,6 +582,7 @@ window.SP = window.SP || {};
     updateOrder: updateOrder,
     deleteOrder: deleteOrder,
     lastOrderId: lastOrderId,
+    invoiceHref: invoiceHref,
     tracking: tracking,
     getUser: getUser,
     saveUser: saveUser,

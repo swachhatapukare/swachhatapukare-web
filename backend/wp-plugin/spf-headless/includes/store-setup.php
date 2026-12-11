@@ -108,7 +108,23 @@ function spf_store_checks(): array {
 		$ok     = $coupon && 'percent' === $coupon->get_discount_type() && (float) $coupon->get_amount() === (float) $c['amount'];
 		$checks[] = array( 'Coupon ' . $code, $c['amount'] . '% off', $coupon ? $coupon->get_amount() . ( 'percent' === $coupon->get_discount_type() ? '% off' : ' ' . $coupon->get_discount_type() ) : 'none', $ok );
 	}
+	$shop     = spf_mail_from( 'shop' );
+	$from     = (string) get_option( 'woocommerce_email_from_address' );
+	$checks[] = array( 'Order emails sent from', $shop, $from ? $from : 'none', strtolower( $from ) === strtolower( $shop ) );
+	foreach ( spf_store_staff_emails() as $id => $label ) {
+		$to       = (string) ( ( (array) get_option( 'woocommerce_' . $id . '_settings', array() ) )['recipient'] ?? '' );
+		$checks[] = array( $label . ' alert goes to', $shop, $to ? $to : get_option( 'admin_email' ) . ' (site admin)', strtolower( trim( $to ) ) === strtolower( $shop ) );
+	}
 	return $checks;
+}
+
+/** WooCommerce's emails to the team (as opposed to customers). */
+function spf_store_staff_emails(): array {
+	return array(
+		'new_order'       => 'New order',
+		'cancelled_order' => 'Cancelled order',
+		'failed_order'    => 'Failed order',
+	);
 }
 
 /* ------------------------------------------------------------------ apply */
@@ -188,6 +204,15 @@ function spf_store_apply(): void {
 			)
 		);
 		update_option( $key, $opts );
+	}
+
+	// Every shop email goes from, and to, the shop mailbox.
+	update_option( 'woocommerce_email_from_address', spf_mail_from( 'shop' ) );
+	update_option( 'woocommerce_email_from_name', spf_seller()['name'] );
+	foreach ( array_keys( spf_store_staff_emails() ) as $id ) {
+		$opts              = (array) get_option( 'woocommerce_' . $id . '_settings', array() );
+		$opts['recipient'] = spf_mail_from( 'shop' );
+		update_option( 'woocommerce_' . $id . '_settings', $opts );
 	}
 
 	$cod            = (array) get_option( 'woocommerce_cod_settings', array() );

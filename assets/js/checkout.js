@@ -28,7 +28,7 @@
       return (
         '<div class="order-item">' +
         SP.imgTag({
-          src: "assets/images/products/" + line.product.slug + "-1.jpg",
+          src: SP.productImage(line.product, 1),
           alt: "",
           name: line.product.name,
           tint: SP.config.categoryTint(line.category),
@@ -206,7 +206,7 @@
         var b = modalBody();
         if (b) b.innerHTML = processingHtml("Placing your order…");
         SP.api.placeOrder(session, "cod").then(function (res) {
-          finishOrder({ id: res.orderId, totals: session.totals });
+          finishOrder({ id: res.orderId, key: res.orderKey, totals: session.totals });
         }).catch(backendFailed);
       });
     }).catch(backendFailed);
@@ -291,6 +291,7 @@
       address: address,
       userId: user ? user.phone : null,
       id: server ? server.id : undefined,
+      key: server ? server.key : undefined,
       totals: server ? server.totals : undefined
     });
     placing = false;

@@ -14,9 +14,13 @@
 <link rel="stylesheet" href="assets/css/admin.css">
 <script defer src="assets/js/config.js"></script>
 <script defer src="assets/js/data.js"></script>
+<script defer src="assets/content/cms.js"></script>
+<script defer src="assets/js/content.js"></script>
 <script defer src="assets/js/blog-data.js"></script>
 <script defer src="assets/js/utils.js"></script>
 <script defer src="assets/js/store.js"></script>
+<script defer src="assets/js/admin-api.js"></script>
+<script defer src="assets/js/admin-live.js"></script>
 <script defer src="assets/js/admin.js"></script>
 </head>
 <body class="admin-body">
@@ -26,19 +30,11 @@
   <div class="admin-lock-card">
     <img class="admin-lock-card__logo" src="assets/logo-full.png" alt="SwachhataPukare Logo">
     <h1 class="admin-lock-card__title">Operations Portal</h1>
-    <p class="admin-lock-card__sub">Sign in with staff credentials to manage Billing, Inventory, and CMS controls.</p>
+    <p class="admin-lock-card__sub" id="admin-lock-sub">Sign in with your Foundation staff account to manage Billing, Inventory, and CMS controls.</p>
     <form class="admin-lock-form" id="admin-lock-form">
-      <div class="admin-lock-field">
-        <label class="admin-lock-label" for="admin-username-input">Username</label>
-        <input type="text" class="admin-lock-input" id="admin-username-input" placeholder="admin" autofocus required autocomplete="username" value="admin">
-      </div>
-      <div class="admin-lock-field">
-        <label class="admin-lock-label" for="admin-password-input">Password</label>
-        <input type="password" class="admin-lock-input" id="admin-password-input" placeholder="••••••••" required autocomplete="current-password">
-      </div>
-      <button type="submit" class="btn btn--primary btn--full" style="padding: 0.85rem; font-size: 0.95rem;">Sign In to Console &rarr;</button>
+      <button type="submit" class="btn btn--primary btn--full" id="admin-signin-btn" style="padding: 0.85rem; font-size: 0.95rem;">Sign In to Console &rarr;</button>
     </form>
-    <p class="admin-lock-hint">Authorized personnel only &bull; Default: <code id="quick-passcode-btn" style="cursor: pointer; text-decoration: underline; background: #F1F5F9; color: #0F172A; padding: 2px 6px; border-radius: 4px; font-weight: 600;" title="Click to auto-fill &amp; sign in">admin / pukare2026</code></p>
+    <p class="admin-lock-hint" id="admin-lock-hint">Authorized personnel only &bull; Two-factor sign-in</p>
   </div>
 </div>
 
@@ -124,6 +120,7 @@
         <h1 class="admin-topbar__title" id="admin-current-title">Dashboard Overview</h1>
       </div>
       <div class="admin-topbar__actions">
+        <button class="btn btn--outline btn--sm" id="publish-now-btn" type="button" hidden title="Changes reach the website automatically in a few minutes; this sends them at once.">&#8635; Publish now</button>
         <div class="admin-dropdown-wrap">
           <button class="btn btn--primary btn--sm" id="add-new-btn" type="button" aria-haspopup="true" aria-expanded="false">+ Add New &dtrif;</button>
           <div class="admin-dropdown-menu" id="add-new-menu">
@@ -222,8 +219,9 @@
               <div class="admin-filter-tabs">
                 <button class="admin-pill is-active" data-orders-filter="all">All</button>
                 <button class="admin-pill" data-orders-filter="processing">Processing</button>
+                <button class="admin-pill" data-orders-filter="packed">Packed</button>
                 <button class="admin-pill" data-orders-filter="shipped">Shipped</button>
-                <button class="admin-pill" data-orders-filter="delivered">Delivered</button>
+                <button class="admin-pill" data-orders-filter="completed">Delivered</button>
               </div>
             </div>
 
@@ -549,10 +547,25 @@
           <div class="admin-card__header">
             <div>
               <h2 class="admin-card__title">Customer Enquiries &amp; Corporate Leads</h2>
-              <p class="text-xs text-muted" style="margin:2px 0 0;">Submissions received via Contact page and Bulk corporate orders form.</p>
+              <p class="text-xs text-muted" style="margin:2px 0 0;" id="enquiries-sub">Submissions received via Contact page and Bulk corporate orders form.</p>
             </div>
+            <button class="btn btn--outline btn--sm" id="enquiries-check-inbox" hidden>&#8635; Check inbox</button>
           </div>
           <div class="admin-card__body admin-card__body--flush">
+            <div class="admin-filter-bar" id="enquiries-filter-bar" hidden style="padding: 1rem 1.25rem 0;">
+              <div class="admin-filter-tabs">
+                <button class="admin-pill is-active" data-enq-filter="active">Active <span data-enq-count="active"></span></button>
+                <button class="admin-pill" data-enq-filter="new">New <span data-enq-count="new"></span></button>
+                <button class="admin-pill" data-enq-filter="waiting">Waiting on customer <span data-enq-count="waiting"></span></button>
+                <button class="admin-pill" data-enq-filter="resolved">Resolved</button>
+                <button class="admin-pill" data-enq-filter="all">All</button>
+                <button class="admin-pill" data-enq-filter="spam">Spam</button>
+              </div>
+              <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+                <label class="adm-label visually-hidden" for="enquiries-search">Search enquiries</label>
+                <input class="adm-input" id="enquiries-search" type="search" placeholder="Name, email, phone or ENQ-…" style="width: 240px; padding: 0.4rem 0.75rem; font-size: 0.85rem;">
+              </div>
+            </div>
             <div class="admin-table-wrap">
               <table class="admin-table">
                 <thead>
@@ -630,20 +643,81 @@
         </div>
       </div>
 
+      <div id="modal-order-shipment" style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--adm-border); display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; align-items: end;">
+        <div><label class="adm-label" for="order-courier">Courier</label><input class="adm-input" id="order-courier" type="text" placeholder="e.g. Delhivery"></div>
+        <div><label class="adm-label" for="order-awb">AWB / tracking no.</label><input class="adm-input" id="order-awb" type="text"></div>
+        <div><label class="adm-label" for="order-tracking-url">Tracking link</label><input class="adm-input" id="order-tracking-url" type="url" placeholder="https://"></div>
+      </div>
+
       <div style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--adm-border); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
         <div style="display: flex; align-items: center; gap: 0.65rem;">
           <label class="adm-label" for="order-status-select" style="margin: 0;">Fulfillment Status:</label>
           <select class="adm-select" id="order-status-select" style="width: 160px;">
-            <option value="pending">Pending</option>
+            <option value="pending">Pending payment</option>
+            <option value="on-hold">On hold</option>
             <option value="processing">Processing</option>
+            <option value="packed">Packed</option>
             <option value="shipped">Shipped</option>
-            <option value="delivered">Delivered</option>
+            <option value="out-for-delivery">Out for delivery</option>
+            <option value="completed">Delivered</option>
             <option value="cancelled">Cancelled</option>
+            <option value="refunded">Refunded</option>
           </select>
-          <button class="btn btn--primary btn--sm" id="save-order-status-btn">Save Status</button>
+          <button class="btn btn--primary btn--sm" id="save-order-status-btn">Save</button>
         </div>
 
         <a class="btn btn--outline btn--sm" id="modal-invoice-link" target="_blank">&#128424; Print Official Invoice</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================================================= ENQUIRY DETAIL MODAL -->
+<div class="admin-modal-backdrop" id="enquiry-modal" hidden style="display: none;">
+  <div class="admin-modal admin-modal--lg">
+    <div class="admin-modal__head">
+      <h3 class="admin-modal__title">Enquiry: <span class="font-mono text-primary" id="enq-ref"></span></h3>
+      <button class="btn btn--outline btn--xs" data-close-modal>&times;</button>
+    </div>
+    <div class="admin-modal__body">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;margin-bottom:1.25rem;background:#F8FAFC;padding:1rem;border-radius:8px;">
+        <div><span class="text-xs text-muted block">Received</span><strong id="enq-received"></strong></div>
+        <div><span class="text-xs text-muted block">Contact</span><strong id="enq-name"></strong></div>
+        <div><span class="text-xs text-muted block">Email</span><a id="enq-email"></a></div>
+        <div><span class="text-xs text-muted block">Phone</span><a id="enq-phone"></a></div>
+        <div><span class="text-xs text-muted block">Organisation</span><span id="enq-company"></span></div>
+        <div><span class="text-xs text-muted block">Source</span><span id="enq-kind"></span></div>
+        <div style="grid-column: 1/-1;" id="enq-details-wrap" hidden><span class="text-xs text-muted block">Requirement</span><div id="enq-details" class="text-sm"></div></div>
+      </div>
+
+      <h4 class="adm-label" style="margin: 0 0 0.5rem;">Conversation</h4>
+      <div id="enq-thread" style="display:flex;flex-direction:column;gap:0.6rem;max-height:340px;overflow-y:auto;padding-right:4px;"></div>
+
+      <div class="adm-form-group" style="margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--adm-border);">
+        <label class="adm-label" for="enq-message">Reply or note</label>
+        <textarea class="adm-textarea" id="enq-message" rows="5" style="width:100%;" placeholder="Write a reply to the customer, or an internal note for the team..."></textarea>
+        <div style="display:flex;gap:0.6rem;flex-wrap:wrap;margin-top:0.6rem;align-items:center;">
+          <button class="btn btn--primary btn--sm" id="enq-send-reply">Send reply by email</button>
+          <button class="btn btn--outline btn--sm" id="enq-add-note">Save as internal note</button>
+          <span class="text-xs text-muted" style="flex-basis:100%;">Replies go from the Foundation's mailbox with the reference in the subject, so the customer's answer comes back here.</span>
+        </div>
+      </div>
+
+      <div style="margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--adm-border); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+        <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
+          <label class="adm-label" for="enq-status" style="margin: 0;">Status:</label>
+          <select class="adm-select" id="enq-status" style="width: 190px;">
+            <option value="new">New</option>
+            <option value="open">Open</option>
+            <option value="waiting">Waiting on customer</option>
+            <option value="resolved">Resolved</option>
+            <option value="spam">Spam</option>
+          </select>
+          <label class="adm-label" for="enq-owner" style="margin: 0;">Owner:</label>
+          <select class="adm-select" id="enq-owner" style="width: 180px;"><option value="0">Unassigned</option></select>
+          <button class="btn btn--primary btn--sm" id="enq-save">Save</button>
+        </div>
+        <button class="btn btn--outline btn--sm" id="enq-delete" style="color:#B91C1C;">Delete</button>
       </div>
     </div>
   </div>
@@ -710,9 +784,13 @@
             <label class="adm-label" for="prod-stock">Stock Units</label>
             <input type="number" class="adm-input" id="prod-stock" min="0" required>
           </div>
-          <div class="adm-form-group adm-form-group--full">
+          <div class="adm-form-group">
             <label class="adm-label" for="prod-dimensions">Dimensions</label>
             <input type="text" class="adm-input" id="prod-dimensions" placeholder='e.g. 12.5" x 9"'>
+          </div>
+          <div class="adm-form-group">
+            <label class="adm-label" for="prod-hsn">HSN code (GST invoice)</label>
+            <input type="text" class="adm-input" id="prod-hsn" inputmode="numeric" maxlength="8" placeholder="e.g. 4602">
           </div>
           <div class="adm-form-group adm-form-group--full">
             <label class="adm-label" for="prod-desc">Description</label>
@@ -951,12 +1029,11 @@
           <div class="adm-form-group adm-form-group--full">
             <label class="adm-label" for="gal-photo-category">Category / Pillar</label>
             <select class="adm-select" id="gal-photo-category">
-              <option value="River Cleaning Drives">River Cleaning Drives</option>
-              <option value="Water Hyacinth Craft">Water Hyacinth Craft &amp; Weaving</option>
-              <option value="Solar Power Systems">Solar &amp; Clean Energy</option>
-              <option value="Sewage Treatment">Sewage Treatment (STP)</option>
-              <option value="Rural Smart Village Centres">Rural Smart Village Centres</option>
-              <option value="Community &amp; TEDx">Community &amp; TEDxBistupur</option>
+              <option value="river-restoration">River Restoration</option>
+              <option value="water-hyacinth">Water Hyacinth &amp; Livelihoods</option>
+              <option value="community-drives">Community Drives</option>
+              <option value="tedxbistupur">TEDxBistupur</option>
+              <option value="handcrafted-products">Handcrafted Goods</option>
             </select>
           </div>
 

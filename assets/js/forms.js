@@ -5,6 +5,40 @@
 
   var cfg = SP.config;
 
+  /* The published sites send enquiries to the Foundation's CMS (the CRM in
+     the Operations Portal); local previews keep the old behaviour. */
+  function cmsForms() {
+    return !!cfg.API_BASE && !!cfg.SITE_ROLE && cfg.SITE_ROLE !== "local";
+  }
+
+  /* POST to the CMS. Rejects with { message, fields, retry } — retry is true
+     when the CMS could not be reached, so the caller may fall back. */
+  function postEnquiry(payload) {
+    return fetch(cfg.API_BASE + "/spf/v1/enquiries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(payload)
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (res.ok && data && data.ok) return data;
+        throw {
+          message: (data && data.message) || "Your message could not be sent.",
+          fields: (data && data.data && data.data.fields) || null,
+          retry: res.status >= 500
+        };
+      });
+    }, function () {
+      throw { message: "Could not reach the server.", retry: true };
+    });
+  }
+
+  function showFieldErrors(form, fields) {
+    Object.keys(fields || {}).forEach(function (name) {
+      var input = form.querySelector('[name="' + name + '"]');
+      if (input) SP.fieldError(input, fields[name]);
+    });
+  }
+
   /* ================================================================ contact */
   function initContact() {
     var form = document.getElementById("contact-form");
@@ -60,6 +94,50 @@
       var botcheck = form.querySelector('[name="botcheck"]');
       if (botcheck && botcheck.checked) return;
 
+      function done() {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = origBtnText;
+        }
+      }
+
+      if (cmsForms()) {
+        postEnquiry({
+          kind: "contact",
+          name: data.name,
+          phone: data.phone,
+          email: data.email,
+          subject: data.subject,
+          message: data.message,
+          botcheck: !!(botcheck && botcheck.checked)
+        }).then(function (result) {
+          SP.store.saveEnquiry("contact", data);
+          if (success) {
+            success.hidden = false;
+            success.textContent = "Thank you, " + data.name +
+              ". Your message has been sent successfully. We will get back to you shortly." +
+              (result.ref ? " Your reference is " + result.ref + "." : "");
+            success.focus && success.focus();
+          }
+          SP.ui.toast("Message sent successfully!", "success");
+          form.reset();
+          done();
+        }, function (err) {
+          if (err.retry) { sendWeb3Forms(); return; } // CMS down: use the backup service
+          showFieldErrors(form, err.fields);
+          if (errorNotice) {
+            errorNotice.hidden = false;
+            errorNotice.textContent = err.message;
+          }
+          SP.ui.toast(err.message, "error");
+          done();
+        });
+        return;
+      }
+      sendWeb3Forms();
+
+      function sendWeb3Forms() {
+
       var payload = {
         access_key: accessKey,
         name: data.name,
@@ -104,12 +182,8 @@
         }
         SP.ui.toast("Message saved locally. Please try WhatsApp if urgent.", "error");
       })
-      .finally(function () {
-        if (submitBtn) {
-          submitBtn.disabled = false;
-          submitBtn.textContent = origBtnText;
-        }
-      });
+      .finally(done);
+      }
     });
   }
 
@@ -353,34 +427,74 @@
         logoName: (logoInput.files && logoInput.files[0]) ? logoInput.files[0].name : ""
       };
 
-      // BACKEND-HOOK: POST /api/bulk-enquiries — sends the request to the Foundation
-      var saved = SP.store.saveBulkEnquiry(record);
+      var botcheck = form.querySelector('[name="botcheck"]');
+      if (botcheck && botcheck.checked) return;
 
-      form.hidden = true;
-      if (success) {
-        success.hidden = false;
-        success.innerHTML =
-          '<div class="story-block">' +
-          '<span class="eyebrow">Enquiry received</span>' +
-          "<h2>Reference " + SP.esc(saved.ref) + "</h2>" +
-          '<p class="lead">Thank you, ' + SP.esc(record.contact) + ". We will prepare a quotation for " +
-          SP.esc(record.company) + ".</p>" +
-          '<div class="notice notice--success">Saved in this browser.</div>' +
-          "<h3>Summary</h3>" +
-          '<ul class="check-list muted">' +
-          products.map(function (p) {
-            return "<li>" + SP.esc(p.name) + " × " + p.qty + "</li>";
-          }).join("") +
-          (record.requiredBy ? "<li>Required by " + SP.esc(record.requiredBy) + "</li>" : "") +
-          (record.logoName ? "<li>Logo file: " + SP.esc(record.logoName) + " (local only)</li>" : "") +
-          "</ul>" +
-          '<div class="btn-row">' +
-          '<a class="btn btn--primary" href="shop.html">Back to the shop</a>' +
-          '<a class="btn btn--secondary" href="contact.html">Contact us</a>' +
-          "</div></div>";
-        success.scrollIntoView({ behavior: SP.prefersReducedMotion() ? "auto" : "smooth", block: "center" });
+      if (!cmsForms()) {
+        showSuccess(SP.store.saveBulkEnquiry(record).ref, false);
+        SP.ui.toast("Quotation request recorded.");
+        return;
       }
-      SP.ui.toast("Quotation request recorded.");
+
+      var submitBtn = form.querySelector('button[type="submit"]');
+      var origLabel = submitBtn ? submitBtn.textContent : "";
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Sending\u2026"; }
+      postEnquiry({
+        kind: "bulk",
+        name: record.contact,
+        company: record.company,
+        phone: record.phone,
+        email: record.email,
+        required_by: record.requiredBy,
+        message: record.notes,
+        logo_name: record.logoName,
+        products: products.map(function (p) {
+          var product = SP.getProduct(p.slug);
+          return { name: p.name, sku: product ? product.sku : "", qty: p.qty };
+        }),
+        botcheck: false
+      }).then(function (result) {
+        SP.store.saveBulkEnquiry(record);
+        showSuccess(result.ref, true);
+        SP.ui.toast("Quotation request sent.");
+      }, function (err) {
+        if (err.fields && err.fields.contact === undefined && err.fields.name) err.fields.contact = err.fields.name;
+        showFieldErrors(form, err.fields);
+        SP.ui.toast(err.retry
+          ? "We couldn't send your request just now. Please try again, or email or WhatsApp us."
+          : err.message, "error");
+      }).then(function () {
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = origLabel; }
+      });
+
+      function showSuccess(ref, sent) {
+        form.hidden = true;
+        if (success) {
+          success.hidden = false;
+          success.innerHTML =
+            '<div class="story-block">' +
+            '<span class="eyebrow">Enquiry received</span>' +
+            "<h2>Reference " + SP.esc(ref) + "</h2>" +
+            '<p class="lead">Thank you, ' + SP.esc(record.contact) + ". We will prepare a quotation for " +
+            SP.esc(record.company) + ".</p>" +
+            '<div class="notice notice--success">' + (sent
+              ? "Sent to the Foundation. A confirmation is on its way to " + SP.esc(record.email) + "."
+              : "Saved in this browser.") + "</div>" +
+            "<h3>Summary</h3>" +
+            '<ul class="check-list muted">' +
+            products.map(function (p) {
+              return "<li>" + SP.esc(p.name) + " × " + p.qty + "</li>";
+            }).join("") +
+            (record.requiredBy ? "<li>Required by " + SP.esc(record.requiredBy) + "</li>" : "") +
+            (record.logoName ? "<li>Logo file: " + SP.esc(record.logoName) + (sent ? " (reply to the confirmation email with the file attached)" : " (local only)") + "</li>" : "") +
+            "</ul>" +
+            '<div class="btn-row">' +
+            '<a class="btn btn--primary" href="shop.html">Back to the shop</a>' +
+            '<a class="btn btn--secondary" href="contact.html">Contact us</a>' +
+            "</div></div>";
+          success.scrollIntoView({ behavior: SP.prefersReducedMotion() ? "auto" : "smooth", block: "center" });
+        }
+      }
     });
   }
 

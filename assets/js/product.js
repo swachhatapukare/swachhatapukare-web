@@ -28,7 +28,7 @@
   function galleryMarkup() {
     var tint = SP.config.categoryTint(product.category);
     var main = SP.imgTag({
-      src: product.image || ("assets/images/products/" + product.slug + "-1.jpg"),
+      src: SP.productImage(product, 1),
       alt: product.name + " — product photo 1 of 3",
       name: product.name,
       tint: tint,
@@ -41,7 +41,7 @@
       return '<button class="thumb' + (n === 1 ? " is-active" : "") + '" type="button" data-thumb="' + n + '" ' +
         'aria-label="Show photo ' + n + ' of 3" aria-pressed="' + (n === 1 ? "true" : "false") + '">' +
         SP.imgTag({
-          src: "assets/images/products/" + product.slug + "-" + n + ".jpg",
+          src: SP.productImage(product, n),
           alt: "",
           name: product.name,
           tint: tint,
@@ -127,7 +127,7 @@
   function addJsonLd() {
     var url = window.location.href;
     var images = [1, 2, 3].map(function (n) {
-      return new URL("assets/images/products/" + product.slug + "-" + n + ".jpg", url).href;
+      return new URL(SP.productImage(product, n) || SP.productImage(product, 1), url).href;
     });
     var data = {
       "@context": "https://schema.org",
@@ -235,7 +235,9 @@
       '<div class="story-block">' +
       '<span class="eyebrow">Product story</span>' +
       "<h2>How it is described</h2>" +
-      "<p>" + SP.esc(product.description) + "</p>" +
+      String(product.description || "").split(/\n\s*\n/).map(function (para) {
+        return "<p>" + SP.esc(para.trim()) + "</p>";
+      }).join("") +
       (hasTag(product, "Water Hyacinth")
         ? '<p class="muted">This piece is tagged <strong>Water Hyacinth</strong> in the catalogue because that is the material used.</p>'
         : '<p class="muted">Catalogued simply as <strong>handcrafted</strong> — no material is claimed beyond that.</p>') +
@@ -300,7 +302,7 @@
         });
         if (!mainHolder) return;
         mainHolder.innerHTML = SP.imgTag({
-          src: "assets/images/products/" + product.slug + "-" + n + ".jpg",
+          src: SP.productImage(product, n),
           alt: product.name + " — product photo " + n + " of 3",
           name: product.name,
           tint: SP.config.categoryTint(product.category),
