@@ -157,7 +157,7 @@
         '<div class="order-card__actions">' +
         '<a class="btn btn--secondary btn--sm" href="track.html?id=' + encodeURIComponent(order.id) +
         "&phone=" + encodeURIComponent(order.customer.phone) + '">Track</a>' +
-        '<a class="btn btn--ghost btn--sm" href="invoice.html?id=' + encodeURIComponent(order.id) + '">Invoice</a>' +
+        '<a class="btn btn--ghost btn--sm" href="' + SP.esc(SP.store.invoiceHref(order)) + '">Invoice</a>' +
         '<a class="btn btn--ghost btn--sm" href="order-confirmation.html?id=' + encodeURIComponent(order.id) + '">Details</a>' +
         "</div></article>"
       );

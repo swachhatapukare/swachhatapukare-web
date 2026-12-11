@@ -96,6 +96,7 @@
       image: p.images && p.images[0] ? p.images[0].src : "",
       images: (p.images || []).map(function (i) { return { id: i.id, src: i.src, alt: i.alt }; }),
       attributes: p.attributes || [],
+      hsn: p.spf_hsn || "",
       weight: p.weight,
       wc_dimensions: p.dimensions
     };
@@ -181,7 +182,8 @@
           sku: f.sku,
           categories: [{ id: cat.id }],
           description: paragraphsHtml(f.description),
-          attributes: attributes
+          attributes: attributes,
+          spf_hsn: String(f.hsn || "").replace(/\D/g, "")
         };
         // Start tracking stock only when a number is given; editing an
         // untracked product's text must not mark it out of stock.
@@ -207,7 +209,98 @@
     }).then(refreshProduct);
   }
 
+  /* -------------------------------------------------------------- orders */
+  var STATE_NAMES = {};
+  Object.keys(SP.config.STATE_CODES || {}).forEach(function (name) { STATE_NAMES[SP.config.STATE_CODES[name]] = name; });
+
+  function mapOrder(o) {
+    var b = o.billing || {}, sh = o.shipping || {};
+    var addr = sh.address_1 ? sh : b;
+    var items = (o.line_items || []).map(function (li) {
+      var qty = Number(li.quantity) || 1;
+      return {
+        name: text(li.name), sku: li.sku, qty: qty,
+        unit: Math.round((Number(li.subtotal) / qty) * 100) / 100,
+        lineTotal: Number(li.subtotal)
+      };
+    });
+    var spf = o.spf || {};
+    return {
+      id: String(o.number || o.id),
+      wcId: o.id,
+      placedAt: o.date_created_gmt ? o.date_created_gmt + "Z" : o.date_created,
+      customer: { name: [b.first_name, b.last_name].filter(Boolean).join(" "), phone: b.phone, email: b.email },
+      address: {
+        line1: addr.address_1, line2: addr.address_2, city: addr.city,
+        state: STATE_NAMES[addr.state] || addr.state, pincode: addr.postcode
+      },
+      items: items,
+      subtotal: items.reduce(function (s2, i) { return s2 + i.lineTotal; }, 0),
+      discount: Number(o.discount_total) || 0,
+      shipping: Number(o.shipping_total) || 0,
+      gst: Number(o.total_tax) || 0,
+      total: Number(o.total) || 0,
+      status: o.status,
+      note: o.customer_note || "",
+      payment: {
+        method: o.payment_method,
+        title: o.payment_method_title,
+        status: o.date_paid ? "paid" : (o.payment_method === "cod" ? "due_on_delivery" : "unpaid")
+      },
+      invoiceNo: spf.invoice_no || "",
+      shipment: { courier: spf.courier || "", awb: spf.awb || "", tracking_url: spf.tracking_url || "" }
+    };
+  }
+
+  var orders = [];
+
+  function useOrders() {
+    SP.store.getOrders = function () { return orders.slice(); };
+    SP.store.getOrder = function (id) {
+      return orders.filter(function (o) { return o.id === String(id); })[0] || null;
+    };
+  }
+
+  function loadOrders() {
+    return ops.getAll("/wc/v3/orders?orderby=date&order=desc", 1000).then(function (list) {
+      orders = list.map(mapOrder);
+      useOrders();
+      return orders;
+    });
+  }
+
+  function replaceOrder(o) {
+    var mapped = mapOrder(o);
+    var idx = orders.findIndex(function (x) { return x.wcId === mapped.wcId; });
+    if (idx === -1) orders.unshift(mapped); else orders[idx] = mapped;
+    return mapped;
+  }
+
+  /* changes: { status?, courier?, awb?, tracking_url? } */
+  function updateOrder(order, changes) {
+    var steps = Promise.resolve();
+    var sh = order.shipment || {};
+    var shipChanged = ["courier", "awb", "tracking_url"].some(function (k) {
+      return changes[k] !== undefined && String(changes[k] || "") !== String(sh[k] || "");
+    });
+    if (shipChanged) {
+      steps = steps.then(function () {
+        return ops.post("/spf/v1/orders/" + order.wcId + "/shipment", {
+          courier: changes.courier || "", awb: changes.awb || "", tracking_url: changes.tracking_url || ""
+        });
+      });
+    }
+    return steps.then(function () {
+      if (changes.status && changes.status !== order.status) {
+        return ops.put("/wc/v3/orders/" + order.wcId, { status: changes.status });
+      }
+      return ops.get("/wc/v3/orders/" + order.wcId);
+    }).then(replaceOrder);
+  }
+
   SP.opsData = {
+    loadOrders: loadOrders,
+    updateOrder: updateOrder,
     loadCatalog: loadCatalog,
     createCategory: createCategory,
     setStock: setStock,

@@ -216,8 +216,9 @@
               <div class="admin-filter-tabs">
                 <button class="admin-pill is-active" data-orders-filter="all">All</button>
                 <button class="admin-pill" data-orders-filter="processing">Processing</button>
+                <button class="admin-pill" data-orders-filter="packed">Packed</button>
                 <button class="admin-pill" data-orders-filter="shipped">Shipped</button>
-                <button class="admin-pill" data-orders-filter="delivered">Delivered</button>
+                <button class="admin-pill" data-orders-filter="completed">Delivered</button>
               </div>
             </div>
 
@@ -624,17 +625,27 @@
         </div>
       </div>
 
+      <div id="modal-order-shipment" style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--adm-border); display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; align-items: end;">
+        <div><label class="adm-label" for="order-courier">Courier</label><input class="adm-input" id="order-courier" type="text" placeholder="e.g. Delhivery"></div>
+        <div><label class="adm-label" for="order-awb">AWB / tracking no.</label><input class="adm-input" id="order-awb" type="text"></div>
+        <div><label class="adm-label" for="order-tracking-url">Tracking link</label><input class="adm-input" id="order-tracking-url" type="url" placeholder="https://"></div>
+      </div>
+
       <div style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--adm-border); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
         <div style="display: flex; align-items: center; gap: 0.65rem;">
           <label class="adm-label" for="order-status-select" style="margin: 0;">Fulfillment Status:</label>
           <select class="adm-select" id="order-status-select" style="width: 160px;">
-            <option value="pending">Pending</option>
+            <option value="pending">Pending payment</option>
+            <option value="on-hold">On hold</option>
             <option value="processing">Processing</option>
+            <option value="packed">Packed</option>
             <option value="shipped">Shipped</option>
-            <option value="delivered">Delivered</option>
+            <option value="out-for-delivery">Out for delivery</option>
+            <option value="completed">Delivered</option>
             <option value="cancelled">Cancelled</option>
+            <option value="refunded">Refunded</option>
           </select>
-          <button class="btn btn--primary btn--sm" id="save-order-status-btn">Save Status</button>
+          <button class="btn btn--primary btn--sm" id="save-order-status-btn">Save</button>
         </div>
 
         <a class="btn btn--outline btn--sm" id="modal-invoice-link" target="_blank">&#128424; Print Official Invoice</a>
@@ -704,9 +715,13 @@
             <label class="adm-label" for="prod-stock">Stock Units</label>
             <input type="number" class="adm-input" id="prod-stock" min="0" required>
           </div>
-          <div class="adm-form-group adm-form-group--full">
+          <div class="adm-form-group">
             <label class="adm-label" for="prod-dimensions">Dimensions</label>
             <input type="text" class="adm-input" id="prod-dimensions" placeholder='e.g. 12.5" x 9"'>
+          </div>
+          <div class="adm-form-group">
+            <label class="adm-label" for="prod-hsn">HSN code (GST invoice)</label>
+            <input type="text" class="adm-input" id="prod-hsn" inputmode="numeric" maxlength="8" placeholder="e.g. 4602">
           </div>
           <div class="adm-form-group adm-form-group--full">
             <label class="adm-label" for="prod-desc">Description</label>

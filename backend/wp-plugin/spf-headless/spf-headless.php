@@ -34,6 +34,8 @@ require_once __DIR__ . '/includes/portal.php';
 require_once __DIR__ . '/includes/shiprocket.php';
 require_once __DIR__ . '/includes/tracking.php';
 require_once __DIR__ . '/includes/order-shipment.php';
+require_once __DIR__ . '/includes/orders.php';
+require_once __DIR__ . '/includes/invoices.php';
 require_once __DIR__ . '/includes/store-setup.php';
 require_once __DIR__ . '/includes/admin-status.php';
 

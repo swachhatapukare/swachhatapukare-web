@@ -97,7 +97,7 @@
       "</dl>" +
       '<div class="btn-row">' +
       '<a class="btn btn--primary" href="' + trackHref + '">Track order</a>' +
-      '<a class="btn btn--secondary" href="invoice.html?id=' + encodeURIComponent(order.id) + '">Download invoice</a>' +
+      '<a class="btn btn--secondary" href="' + SP.esc(SP.store.invoiceHref(order)) + '">Download invoice</a>' +
       "</div>" +
       '<a class="link-btn" href="shop.html">Continue shopping</a>' +
       "</aside></div>";

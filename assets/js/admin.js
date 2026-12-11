@@ -181,6 +181,7 @@
   function loadLiveData() {
     var jobs = [];
     if (SP.ops.can("inventory")) jobs.push(SP.opsData.loadCatalog());
+    if (SP.ops.can("orders")) jobs.push(SP.opsData.loadOrders());
     if (currentTitle) currentTitle.textContent = "Loading\u2026";
     Promise.all(jobs).then(function () {
       liveLoaded = true;
@@ -299,7 +300,7 @@
             '<td><strong class="font-mono">' + SP.esc(o.id) + '</strong></td>' +
             '<td>' + SP.esc(o.customer ? o.customer.name : "Guest") + '</td>' +
             '<td>' + SP.esc(o.placedAt ? new Date(o.placedAt).toLocaleDateString() : "") + '</td>' +
-            '<td><span class="admin-badge admin-badge--' + getStatusBadgeClass(o.status || "processing") + '">' + SP.esc(o.status || "Processing") + '</span></td>' +
+            '<td><span class="admin-badge admin-badge--' + getStatusBadgeClass(o.status || "processing") + '">' + SP.esc(statusLabel(o.status || "processing")) + '</span></td>' +
             '<td><strong>' + (SP.fmtINR ? SP.fmtINR(o.total) : "₹" + o.total) + '</strong></td>' +
             '</tr>'
           );
@@ -311,9 +312,11 @@
   /* ==================================================== 2. BILLING & ORDERS */
   function renderOrders() {
     var all = (SP.store && SP.store.getOrders()) || [];
+    var aliases = { delivered: "completed", "out-for-delivery": "shipped" };
     var filtered = all.filter(function (o) {
       if (ordersFilter === "all") return true;
-      return (o.status || "processing").toLowerCase() === ordersFilter;
+      var st = (o.status || "processing").toLowerCase();
+      return (aliases[st] || st) === ordersFilter;
     });
 
     var countEl = document.getElementById("orders-count");
@@ -340,14 +343,14 @@
         '<td><strong>' + SP.esc(order.customer ? order.customer.name : "Guest") + '</strong><br><span class="text-xs text-muted">' + SP.esc(order.customer ? order.customer.phone : "") + '</span></td>' +
         '<td>' + itemsCount + ' items</td>' +
         '<td><span class="admin-badge admin-badge--' + (payStatus === "paid" ? "success" : "warning") + '">' + SP.esc(payStatus.replace(/_/g, " ")) + '</span></td>' +
-        '<td><span class="admin-badge admin-badge--' + getStatusBadgeClass(status) + '">' + SP.esc(status) + '</span></td>' +
+        '<td><span class="admin-badge admin-badge--' + getStatusBadgeClass(status) + '">' + SP.esc(statusLabel(status)) + '</span></td>' +
         '<td><strong>' + (SP.fmtINR ? SP.fmtINR(order.total) : "₹" + order.total) + '</strong></td>' +
         '<td class="td-actions">' +
         '<div class="adm-table-actions">' +
         '<button class="adm-icon-btn" data-view-order="' + SP.esc(order.id) + '" title="Manage Order & Fulfillment" aria-label="Manage Order">' +
         '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>' +
         '</button>' +
-        '<a class="adm-icon-btn" href="invoice.html?id=' + encodeURIComponent(order.id) + '" target="_blank" title="Print Official Invoice" aria-label="Print Invoice">' +
+        '<a class="adm-icon-btn" href="' + SP.esc(invoiceLink(order)) + '" target="_blank" title="Print Official Invoice" aria-label="Print Invoice">' +
         '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>' +
         '</a>' +
         '</div>' +
@@ -414,6 +417,24 @@
       saveStatusBtn.addEventListener("click", function () {
         var orderId = saveStatusBtn.getAttribute("data-order-id");
         var newStatus = statusSelect.value;
+        if (LIVE) {
+          var order = SP.store.getOrder(orderId);
+          if (!order) return;
+          saveStatusBtn.disabled = true;
+          SP.opsData.updateOrder(order, {
+            status: newStatus,
+            courier: document.getElementById("order-courier").value.trim(),
+            awb: document.getElementById("order-awb").value.trim(),
+            tracking_url: document.getElementById("order-tracking-url").value.trim()
+          }).then(function (o) {
+            saveStatusBtn.disabled = false;
+            toast("Order " + o.id + " saved: " + statusLabel(o.status) + (o.invoiceNo ? " \u00b7 invoice " + o.invoiceNo : ""));
+            closeAllModals();
+            renderOrders();
+            renderOverview();
+          }).catch(function (err) { saveStatusBtn.disabled = false; liveError(err); });
+          return;
+        }
         if (orderId && SP.store && SP.store.updateOrder) {
           SP.store.updateOrder(orderId, { status: newStatus });
           toast("Order " + orderId + " updated to " + newStatus);
@@ -460,13 +481,21 @@
     document.getElementById("modal-order-total").textContent = SP.fmtINR ? SP.fmtINR(order.total) : "₹" + order.total;
 
     var statusSelect = document.getElementById("order-status-select");
-    if (statusSelect) statusSelect.value = order.status || "processing";
+    if (statusSelect) statusSelect.value = order.status === "delivered" ? "completed" : (order.status || "processing");
 
     var saveBtn = document.getElementById("save-order-status-btn");
     if (saveBtn) saveBtn.setAttribute("data-order-id", order.id);
 
     var invLink = document.getElementById("modal-invoice-link");
-    if (invLink) invLink.href = "invoice.html?id=" + encodeURIComponent(order.id);
+    if (invLink) invLink.href = invoiceLink(order);
+
+    var ship = order.shipment || {};
+    var shipBox = document.getElementById("modal-order-shipment");
+    if (shipBox) shipBox.hidden = !LIVE;
+    ["courier", "awb", "tracking_url"].forEach(function (k) {
+      var input = document.getElementById("order-" + k.replace("_", "-"));
+      if (input) input.value = ship[k] || "";
+    });
 
     openModal(modal);
   }
@@ -937,7 +966,8 @@
           busy(form, true);
           SP.opsData.saveProduct({
             id: id, sku: sku, name: name, category: category, price: price, stock: stock,
-            dimensions: dimensions, description: desc, image: image
+            dimensions: dimensions, description: desc, image: image,
+            hsn: (document.getElementById("prod-hsn") || {}).value || ""
           }).then(function (p) {
             busy(form, false);
             closeAllModals();
@@ -1124,6 +1154,8 @@
       priceInput.title = perVariant ? "This product has variants; their prices are set in WooCommerce \u2192 Products." : "";
       stockInput.value = prod.stock_qty != null ? prod.stock_qty : (LIVE ? 0 : 25);
       dimInput.value = prod.dimensions || "";
+      var hsnEdit = document.getElementById("prod-hsn");
+      if (hsnEdit) hsnEdit.value = prod.hsn || "";
       descInput.value = prod.description || "";
       var existingImg = prod.image || ("assets/images/products/" + prod.slug + "-1.jpg");
       if (imgInput) imgInput.value = prod.image || "";
@@ -1147,6 +1179,8 @@
       priceInput.value = 250;
       stockInput.value = 20;
       dimInput.value = '10" x 8"';
+      var hsnNew = document.getElementById("prod-hsn");
+      if (hsnNew) hsnNew.value = "";
       descInput.value = "";
       if (imgInput) imgInput.value = "";
       updatePreview("");
@@ -2300,10 +2334,24 @@
   function getStatusBadgeClass(status) {
     status = (status || "").toLowerCase();
     if (status === "delivered" || status === "completed") return "success";
-    if (status === "shipped") return "info";
-    if (status === "processing" || status === "pending") return "warning";
-    if (status === "cancelled") return "danger";
+    if (status === "shipped" || status === "packed" || status === "out-for-delivery") return "info";
+    if (status === "processing" || status === "pending" || status === "on-hold") return "warning";
+    if (status === "cancelled" || status === "refunded" || status === "failed") return "danger";
     return "muted";
+  }
+
+  var STATUS_LABELS = {
+    pending: "Pending payment", "on-hold": "On hold", processing: "Processing", packed: "Packed",
+    shipped: "Shipped", "out-for-delivery": "Out for delivery", completed: "Delivered", delivered: "Delivered",
+    cancelled: "Cancelled", refunded: "Refunded", failed: "Failed"
+  };
+  function statusLabel(status) {
+    return STATUS_LABELS[status] || status;
+  }
+
+  /* Live orders open the GST invoice; demo orders the in-browser one */
+  function invoiceLink(order) {
+    return LIVE ? "invoice.html?order=" + encodeURIComponent(order.id) : "invoice.html?id=" + encodeURIComponent(order.id);
   }
 
   function toast(message, type) {
