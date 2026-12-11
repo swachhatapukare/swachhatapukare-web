@@ -15,6 +15,13 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # Called by sync-content.yml after it commits content from the CMS.
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to build
+        type: string
+        required: true
 
 permissions:
   contents: write # push gh-pages of this repo (www)
@@ -28,6 +35,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -64,7 +73,7 @@ jobs:
           TOKEN: ${{ matrix.site == 'www' && secrets.GITHUB_TOKEN || secrets.SITES_DEPLOY_TOKEN }}
           REPO: ${{ matrix.repo }}
           SITE: ${{ matrix.site }}
-          SHA: ${{ github.sha }}
+          SHA: ${{ inputs.ref || github.sha }}
         run: |
           if [ -z "$TOKEN" ]; then
             echo "::error::SITES_DEPLOY_TOKEN is not set — see docs/DEPLOYMENT.md"; exit 1

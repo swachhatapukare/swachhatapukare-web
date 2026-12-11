@@ -11,7 +11,7 @@
       return (
         '<div class="order-item">' +
         SP.imgTag({
-          src: "assets/images/products/" + item.slug + "-1.jpg",
+          src: SP.productImage(SP.getProduct(item.slug) || { slug: item.slug }, 1),
           alt: "",
           name: item.name,
           tint: SP.config.categoryTint(item.category),

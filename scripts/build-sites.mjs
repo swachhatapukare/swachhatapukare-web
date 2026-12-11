@@ -143,6 +143,14 @@ for (const role of ROLES) {
     }
     fs.writeFileSync(p, js);
   }
+  // published CMS content (page links in calls to action, etc.)
+  const contentDir = path.join(out, "assets", "content");
+  if (fs.existsSync(contentDir)) {
+    for (const f of fs.readdirSync(contentDir).filter((f) => f.endsWith(".js"))) {
+      const p = path.join(contentDir, f);
+      fs.writeFileSync(p, transform(fs.readFileSync(p, "utf8"), role));
+    }
+  }
 
   for (const page of pages) {
     const mine = shared.has(page) || ownerOf(page) === role;

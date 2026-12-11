@@ -298,7 +298,201 @@
     }).then(replaceOrder);
   }
 
+  /* ------------------------------------------------------------- content */
+  var content = { copy: {} };
+  var publish = null;
+  var postsLive = [];
+  var categoriesById = {};
+
+  function publishNote() {
+    if (publish && publish.configured === false) {
+      return " Saved in the CMS; the website will update once publishing is set up.";
+    }
+    return " The website updates in about 3\u20135 minutes.";
+  }
+
+  function applyContent(doc) {
+    content = doc.content || {};
+    content.copy = content.copy || {};
+    publish = doc.publish || publish;
+    var cfg = SP.config;
+    Object.keys(content.copy).forEach(function (key) {
+      cfg.COPY[key] = Object.assign({}, cfg.COPY[key] || {}, content.copy[key]);
+    });
+    if (content.foundation) Object.assign(cfg.FOUNDATION, content.foundation);
+    if (Array.isArray(content.gallery)) cfg.GALLERY = content.gallery;
+    if (content.impact) SP.cmsImpact = content.impact;
+  }
+
+  function mapPost(p) {
+    var cats = (p._embedded && p._embedded["wp:term"] && p._embedded["wp:term"][0]) || [];
+    var tags = (p._embedded && p._embedded["wp:term"] && p._embedded["wp:term"][1]) || [];
+    var raw = (p.content && (p.content.raw != null ? p.content.raw : text(p.content.rendered))) || "";
+    var meta = p.meta || {};
+    return {
+      id: meta.spf_legacy_id || ("wp-" + p.id),
+      wpId: p.id,
+      slug: p.slug,
+      status: p.status,
+      title: text(p.title && (p.title.raw != null ? p.title.raw : p.title.rendered)),
+      category: cats[0] ? text(cats[0].name) : "",
+      author: meta.spf_author || "",
+      authorRole: meta.spf_author_role || "",
+      readTime: meta.spf_read_time || "",
+      featured: !!meta.spf_featured,
+      tint: meta.spf_tint || "",
+      excerpt: text(p.excerpt && (p.excerpt.raw != null ? p.excerpt.raw : p.excerpt.rendered)),
+      content: String(raw).split(/\n\s*\n/).map(function (x) { return x.trim(); }).filter(Boolean),
+      date: new Date(p.date_gmt ? p.date_gmt + "Z" : p.date).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }),
+      tags: tags.map(function (t) { return text(t.name); })
+    };
+  }
+
+  function usePosts() {
+    SP.blog = SP.blog || {};
+    SP.blog.getAllPosts = function () { return postsLive.slice(); };
+    SP.blog.getPostBySlug = function (slug) {
+      return postsLive.filter(function (p) { return p.slug === slug || p.id === slug || String(p.wpId) === String(slug); })[0] || null;
+    };
+  }
+
+  function loadPosts() {
+    return ops.get("/spf/v1/blog-import").then(function (st) {
+      if (st.imported) return null;
+      // First visit: copy the site's built-in articles into WordPress once.
+      return ops.post("/spf/v1/blog-import", { posts: (SP.blog && SP.blog.DEFAULT_POSTS) || [] });
+    }).then(function () {
+      return ops.getAll("/wp/v2/posts?context=edit&status=publish,draft,future,private&_embed=wp:term");
+    }).then(function (list) {
+      postsLive = list.map(mapPost);
+      usePosts();
+      return postsLive;
+    });
+  }
+
+  function loadContent() {
+    return Promise.all([
+      ops.get("/spf/v1/content").then(applyContent),
+      loadPosts().then(loadPostCategories)
+    ]);
+  }
+
+  /* after loadPosts: a first import creates categories */
+  function loadPostCategories() {
+    return ops.getAll("/wp/v2/categories?hide_empty=false").then(function (cats) {
+      categoriesById = {};
+      cats.forEach(function (c) { categoriesById[c.id] = c; });
+    });
+  }
+
+  function putSection(section, data) {
+    return ops.put("/spf/v1/content/" + section, { data: data }).then(function (r) {
+      publish = r.publish || publish;
+      if (section.indexOf("copy/") === 0) {
+        var key = section.slice(5);
+        if (r.data) content.copy[key] = r.data; else delete content.copy[key];
+      } else {
+        content[section] = r.data;
+      }
+      return r.data;
+    });
+  }
+
+  /* Upload any freshly picked (data:) images, then return the URL to store */
+  function ensureUploaded(src, name) {
+    if (!src || String(src).indexOf("data:") !== 0) return Promise.resolve(src || "");
+    return uploadImage(src, name, name).then(function (m) { return m.source_url; });
+  }
+
+  function savePageCopy(key, copy) {
+    var sections = copy.sections || [];
+    return sections.reduce(function (p, sec, i) {
+      return p.then(function () {
+        return ensureUploaded(sec.image, key + "-" + (i + 1)).then(function (url) { if (sec.image) sec.image = url; });
+      });
+    }, Promise.resolve()).then(function () {
+      return putSection("copy/" + key, copy);
+    });
+  }
+
+  function saveGallery(list) {
+    return list.reduce(function (p, item, i) {
+      return p.then(function () {
+        return ensureUploaded(item.src, "gallery-" + (item.caption || i)).then(function (url) { item.src = url; });
+      });
+    }, Promise.resolve()).then(function () {
+      return putSection("gallery", list);
+    }).then(function (saved) {
+      SP.config.GALLERY = saved || [];
+      return saved;
+    });
+  }
+
+  function categoryId(name) {
+    if (!name) return Promise.resolve(null);
+    var found = Object.keys(categoriesById).map(function (k) { return categoriesById[k]; })
+      .filter(function (c) { return text(c.name).toLowerCase() === name.toLowerCase(); })[0];
+    if (found) return Promise.resolve(found.id);
+    return ops.post("/wp/v2/categories", { name: name }).then(function (c) {
+      categoriesById[c.id] = c;
+      return c.id;
+    }, function (err) {
+      var termId = err && err.data && err.data.data && err.data.data.term_id;
+      if (err && err.code === "term_exists" && termId) {
+        return loadPostCategories().then(function () { return termId; });
+      }
+      throw err;
+    });
+  }
+
+  /* article: the portal's article form fields */
+  function savePost(article) {
+    var existing = SP.blog.getPostBySlug(article.id);
+    return categoryId(article.category).then(function (catId) {
+      var body = {
+        title: article.title,
+        excerpt: article.excerpt,
+        content: (article.content || []).join("\n\n"),
+        status: "publish",
+        categories: catId ? [catId] : [],
+        meta: {
+          spf_author: article.author || "",
+          spf_author_role: article.authorRole || "",
+          spf_read_time: article.readTime || "",
+          spf_featured: !!article.featured
+        }
+      };
+      return existing
+        ? ops.post("/wp/v2/posts/" + existing.wpId, body)
+        : ops.post("/wp/v2/posts", body);
+    }).then(function () {
+      return loadPosts();
+    });
+  }
+
+  function deletePost(id) {
+    var existing = SP.blog.getPostBySlug(id);
+    if (!existing) return Promise.resolve();
+    return ops.del("/wp/v2/posts/" + existing.wpId).then(loadPosts);
+  }
+
+  function publishNow() {
+    return ops.post("/spf/v1/publish", {}).then(function (st) { publish = st; return st; });
+  }
+
   SP.opsData = {
+    loadContent: loadContent,
+    savePageCopy: savePageCopy,
+    resetPageCopy: function (key) { return putSection("copy/" + key, null); },
+    saveFoundation: function (f) { return putSection("foundation", f); },
+    saveImpact: function (i) { return putSection("impact", i).then(function (d) { SP.cmsImpact = d; return d; }); },
+    saveGallery: saveGallery,
+    savePost: savePost,
+    deletePost: deletePost,
+    publishNow: publishNow,
+    publishNote: publishNote,
+    isCustomPage: function (key) { return !!content.copy[key]; },
+    impact: function () { return content.impact || SP.cmsImpact || null; },
     loadOrders: loadOrders,
     updateOrder: updateOrder,
     loadCatalog: loadCatalog,

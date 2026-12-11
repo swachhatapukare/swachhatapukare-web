@@ -36,6 +36,11 @@ require_once __DIR__ . '/includes/tracking.php';
 require_once __DIR__ . '/includes/order-shipment.php';
 require_once __DIR__ . '/includes/orders.php';
 require_once __DIR__ . '/includes/invoices.php';
+require_once __DIR__ . '/includes/content.php';
+require_once __DIR__ . '/includes/blog.php';
+require_once __DIR__ . '/includes/publish.php';
+require_once __DIR__ . '/includes/export.php';
+require_once __DIR__ . '/includes/media.php';
 require_once __DIR__ . '/includes/store-setup.php';
 require_once __DIR__ . '/includes/admin-status.php';
 

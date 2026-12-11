@@ -14,6 +14,8 @@
 <link rel="stylesheet" href="assets/css/admin.css">
 <script defer src="assets/js/config.js"></script>
 <script defer src="assets/js/data.js"></script>
+<script defer src="assets/content/cms.js"></script>
+<script defer src="assets/js/content.js"></script>
 <script defer src="assets/js/blog-data.js"></script>
 <script defer src="assets/js/utils.js"></script>
 <script defer src="assets/js/store.js"></script>
@@ -118,6 +120,7 @@
         <h1 class="admin-topbar__title" id="admin-current-title">Dashboard Overview</h1>
       </div>
       <div class="admin-topbar__actions">
+        <button class="btn btn--outline btn--sm" id="publish-now-btn" type="button" hidden title="Changes reach the website automatically in a few minutes; this sends them at once.">&#8635; Publish now</button>
         <div class="admin-dropdown-wrap">
           <button class="btn btn--primary btn--sm" id="add-new-btn" type="button" aria-haspopup="true" aria-expanded="false">+ Add New &dtrif;</button>
           <div class="admin-dropdown-menu" id="add-new-menu">
@@ -960,12 +963,11 @@
           <div class="adm-form-group adm-form-group--full">
             <label class="adm-label" for="gal-photo-category">Category / Pillar</label>
             <select class="adm-select" id="gal-photo-category">
-              <option value="River Cleaning Drives">River Cleaning Drives</option>
-              <option value="Water Hyacinth Craft">Water Hyacinth Craft &amp; Weaving</option>
-              <option value="Solar Power Systems">Solar &amp; Clean Energy</option>
-              <option value="Sewage Treatment">Sewage Treatment (STP)</option>
-              <option value="Rural Smart Village Centres">Rural Smart Village Centres</option>
-              <option value="Community &amp; TEDx">Community &amp; TEDxBistupur</option>
+              <option value="river-restoration">River Restoration</option>
+              <option value="water-hyacinth">Water Hyacinth &amp; Livelihoods</option>
+              <option value="community-drives">Community Drives</option>
+              <option value="tedxbistupur">TEDxBistupur</option>
+              <option value="handcrafted-products">Handcrafted Goods</option>
             </select>
           </div>
 

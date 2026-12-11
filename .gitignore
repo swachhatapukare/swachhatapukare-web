@@ -54,3 +54,4 @@ Swachhatapukare_Corporate_Catalogue-2.pdf
 # Build output (scripts/build-sites.mjs)
 dist/
 backend/*.zip
+node_modules/

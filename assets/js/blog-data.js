@@ -119,6 +119,9 @@ window.SP = window.SP || {};
   ];
 
   function getStoredPosts() {
+    // Posts saved in this browser are the local demo console's; the published
+    // sites show only built-in or CMS articles.
+    if (!(SP.config && SP.config.SITE_ROLE === "local")) return [];
     try {
       var raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) return [];
@@ -132,7 +135,7 @@ window.SP = window.SP || {};
   function getAllPosts() {
     var stored = getStoredPosts();
     var map = {};
-    DEFAULT_POSTS.forEach(function (p) { map[p.id] = p; });
+    (SP.cmsPosts || DEFAULT_POSTS).forEach(function (p) { map[p.id] = p; });
     stored.forEach(function (p) { map[p.id] = p; });
     var all = Object.keys(map).map(function (k) { return map[k]; });
     all.sort(function (a, b) {

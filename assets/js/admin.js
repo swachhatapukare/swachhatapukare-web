@@ -182,9 +182,11 @@
     var jobs = [];
     if (SP.ops.can("inventory")) jobs.push(SP.opsData.loadCatalog());
     if (SP.ops.can("orders")) jobs.push(SP.opsData.loadOrders());
+    if (SP.ops.can("content")) jobs.push(SP.opsData.loadContent());
     if (currentTitle) currentTitle.textContent = "Loading\u2026";
     Promise.all(jobs).then(function () {
       liveLoaded = true;
+      bindPublish();
       refreshCategoryDropdowns();
       switchTab(currentTab && currentTab !== "overview" ? currentTab : "overview");
     }).catch(liveError);
@@ -198,12 +200,32 @@
     toast((err && err.message) || "Something went wrong. Please try again.", "error");
   }
 
+  function savedToast(what) {
+    toast(what + "." + SP.opsData.publishNote(), "success");
+  }
+
   /* Disable a submit button while a save runs */
   function busy(form, on) {
     var btn = form && form.querySelector('[type="submit"]');
     if (!btn) return;
     if (on) { btn._label = btn.textContent; btn.textContent = "Saving\u2026"; btn.disabled = true; }
     else { btn.disabled = false; if (btn._label) btn.textContent = btn._label; }
+  }
+
+  function bindPublish() {
+    var btn = document.getElementById("publish-now-btn");
+    if (!btn || !LIVE || !(SP.ops.can("content") || SP.ops.can("inventory"))) return;
+    btn.hidden = false;
+    if (btn._bound) return;
+    btn._bound = true;
+    btn.addEventListener("click", function () {
+      btn.disabled = true;
+      SP.opsData.publishNow().then(function (st) {
+        btn.disabled = false;
+        if (st.last && st.last.ok) toast("Publishing started. The website updates in about 3\u20135 minutes.", "success");
+        else toast("Publishing failed: " + ((st.last && st.last.error) || "unknown error"), "error");
+      }).catch(function (err) { btn.disabled = false; liveError(err); });
+    });
   }
 
   /* Hide the tabs this account can't use */
@@ -733,7 +755,7 @@
       var badgeClass = isOut ? "danger" : (isLow ? "warning" : (untracked ? "muted" : "success"));
       var badgeLabel = isOut ? "Out of Stock" : (isLow ? "Low Stock (" + qty + ")" : (untracked ? "Not tracked" : "In Stock (" + qty + ")"));
 
-      var imgUrl = prod.image || ("assets/images/products/" + prod.slug + "-1.jpg");
+      var imgUrl = SP.productImage(prod, 1);
       return (
         '<tr>' +
         '<td><strong class="font-mono">' + SP.esc(prod.sku) + '</strong></td>' +
@@ -1157,7 +1179,7 @@
       var hsnEdit = document.getElementById("prod-hsn");
       if (hsnEdit) hsnEdit.value = prod.hsn || "";
       descInput.value = prod.description || "";
-      var existingImg = prod.image || ("assets/images/products/" + prod.slug + "-1.jpg");
+      var existingImg = SP.productImage(prod, 1);
       if (imgInput) imgInput.value = prod.image || "";
       updatePreview(existingImg);
     } else {
@@ -1291,6 +1313,14 @@
         btn.addEventListener("click", function () {
           var id = btn.getAttribute("data-delete-post");
           if (confirm("Are you sure you want to delete this article?")) {
+            if (LIVE) {
+              SP.opsData.deletePost(id).then(function () {
+                renderCms();
+                renderOverview();
+                savedToast("Article moved to the bin");
+              }).catch(liveError);
+              return;
+            }
             if (SP.blog && SP.blog.deletePost) SP.blog.deletePost(id);
             toast("Article removed.");
             renderCms();
@@ -1302,7 +1332,7 @@
 
     // 3. Load custom impact metrics if stored
     try {
-      var savedImpact = JSON.parse(window.localStorage.getItem("sp_custom_impact") || "null");
+      var savedImpact = LIVE ? SP.opsData.impact() : JSON.parse(window.localStorage.getItem("sp_custom_impact") || "null");
       if (savedImpact) {
         if (savedImpact.drives) document.getElementById("impact-drives").value = savedImpact.drives;
         if (savedImpact.csr) document.getElementById("impact-csr").value = savedImpact.csr;
@@ -1341,13 +1371,16 @@
     } catch (e) { /* ignore */ }
 
     var list = CMS_PAGES.filter(function (p) {
+      // about.html is a fixed layout with no editable text slots, so in the
+      // live portal its entry would save text the website never shows.
+      if (LIVE && p.key === "about") return false;
       if (cmsFilter === "all") return true;
       return p.category === cmsFilter;
     });
 
     tbody.innerHTML = list.map(function (p) {
       var copy = (SP.config && SP.config.COPY && SP.config.COPY[p.key]) || {};
-      var isCustom = !!customCopy[p.key];
+      var isCustom = LIVE ? SP.opsData.isCustomPage(p.key) : !!customCopy[p.key];
       var secCount = (copy.sections && copy.sections.length) || 0;
       var headline = (copy.title || "—").replace(/\n/g, " ");
 
@@ -1713,6 +1746,14 @@
       btn.addEventListener("click", function () {
         var idx = Number(btn.getAttribute("data-del-gal"));
         if (!confirm("Are you sure you want to remove this photo from the living gallery?")) return;
+        if (LIVE) {
+          var remaining = SP.config.GALLERY.filter(function (g, i) { return i !== idx; });
+          SP.opsData.saveGallery(remaining).then(function () {
+            renderCmsGallery();
+            savedToast("Photo removed from the gallery");
+          }).catch(liveError);
+          return;
+        }
         SP.config.GALLERY.splice(idx, 1);
         try {
           window.localStorage.setItem("sp_custom_gallery", JSON.stringify(SP.config.GALLERY));
@@ -1723,7 +1764,18 @@
     });
   }
 
+  /* Gallery categories come from the site's own filter list */
+  function fillGalleryCategories() {
+    var sel = document.getElementById("gal-photo-category");
+    var cats = (SP.config.GALLERY_CATEGORIES || []).filter(function (c) { return c.id !== "all"; });
+    if (!sel || !cats.length) return;
+    sel.innerHTML = cats.map(function (c) {
+      return '<option value="' + SP.esc(c.id) + '">' + SP.esc(c.label) + "</option>";
+    }).join("");
+  }
+
   function openGalleryPhotoModal(idx) {
+    fillGalleryCategories();
     var modal = document.getElementById("gallery-photo-modal");
     if (!modal) return;
 
@@ -1903,6 +1955,18 @@
           }
         };
 
+        if (LIVE) {
+          busy(pageCmsForm, true);
+          SP.opsData.savePageCopy(pageKey, updatedCopy).then(function (saved) {
+            busy(pageCmsForm, false);
+            SP.config.COPY[pageKey] = Object.assign({}, getBaselineCopy()[pageKey] || {}, saved);
+            closeAllModals();
+            savedToast("Saved " + page.name);
+            renderCmsPages();
+          }).catch(function (err) { busy(pageCmsForm, false); liveError(err); });
+          return;
+        }
+
         if (!SP.config.COPY) SP.config.COPY = {};
         SP.config.COPY[pageKey] = Object.assign({}, SP.config.COPY[pageKey] || {}, updatedCopy);
 
@@ -1929,6 +1993,17 @@
         if (!page) return;
 
         if (!confirm("Reset '" + page.name + "' to factory default content? This will discard your custom changes.")) return;
+
+        if (LIVE) {
+          SP.opsData.resetPageCopy(pageKey).then(function () {
+            var base = getBaselineCopy();
+            if (base[pageKey]) SP.config.COPY[pageKey] = JSON.parse(JSON.stringify(base[pageKey]));
+            closeAllModals();
+            savedToast("'" + page.name + "' restored to its default text");
+            renderCmsPages();
+          }).catch(liveError);
+          return;
+        }
 
         try {
           var customCopy = JSON.parse(window.localStorage.getItem("sp_custom_copy") || "{}");
@@ -1973,6 +2048,16 @@
           hours: hours
         };
 
+        if (LIVE) {
+          busy(fdnForm, true);
+          SP.opsData.saveFoundation(fdnObj).then(function (saved) {
+            busy(fdnForm, false);
+            Object.assign(SP.config.FOUNDATION, saved || fdnObj);
+            savedToast("Foundation details saved (also used on new invoices)");
+          }).catch(function (err) { busy(fdnForm, false); liveError(err); });
+          return;
+        }
+
         if (!SP.config.FOUNDATION) SP.config.FOUNDATION = {};
         Object.assign(SP.config.FOUNDATION, fdnObj);
         window.localStorage.setItem("sp_custom_foundation", JSON.stringify(fdnObj));
@@ -2006,6 +2091,20 @@
           category: category,
           tint: "--c-cat-office"
         };
+
+        if (LIVE) {
+          var list = (SP.config.GALLERY || []).map(function (g) { return Object.assign({}, g); });
+          if (idxVal !== "" && !isNaN(Number(idxVal))) list[Number(idxVal)] = photoObj;
+          else list.unshift(photoObj);
+          busy(galForm, true);
+          SP.opsData.saveGallery(list).then(function () {
+            busy(galForm, false);
+            closeAllModals();
+            renderCmsGallery();
+            savedToast(idxVal !== "" ? "Photo updated" : "Photo added to the gallery");
+          }).catch(function (err) { busy(galForm, false); liveError(err); });
+          return;
+        }
 
         if (!SP.config.GALLERY) SP.config.GALLERY = [];
 
@@ -2063,6 +2162,18 @@
           featured: document.getElementById("post-featured").checked
         };
 
+        if (LIVE) {
+          busy(postForm, true);
+          SP.opsData.savePost(article).then(function () {
+            busy(postForm, false);
+            closeAllModals();
+            renderCms();
+            renderOverview();
+            savedToast("Article published");
+          }).catch(function (err) { busy(postForm, false); liveError(err); });
+          return;
+        }
+
         if (SP.blog && SP.blog.savePost) {
           SP.blog.savePost(article);
           toast("Article published successfully.");
@@ -2085,6 +2196,14 @@
           tedx: document.getElementById("impact-tedx").value,
           solar: document.getElementById("impact-solar").value
         };
+        if (LIVE) {
+          busy(impactForm, true);
+          SP.opsData.saveImpact(data).then(function () {
+            busy(impactForm, false);
+            savedToast("Impact counters saved");
+          }).catch(function (err) { busy(impactForm, false); liveError(err); });
+          return;
+        }
         window.localStorage.setItem("sp_custom_impact", JSON.stringify(data));
         toast("Homepage impact counters updated successfully.");
       });

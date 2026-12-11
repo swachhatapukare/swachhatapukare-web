@@ -77,7 +77,7 @@
   }
 
   function lineSku(line) {
-    return line.variantId ? variantSku(line) : line.sku;
+    return line.variantId ? (line.variantSku || variantSku(line)) : line.sku;
   }
 
   /* SKU → WooCommerce product id, for every line in the cart */

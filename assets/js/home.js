@@ -179,7 +179,8 @@
     if (!items.length) return;
 
     try {
-      var customImpact = JSON.parse(window.localStorage.getItem("sp_custom_impact") || "null");
+      var customImpact = SP.cmsImpact ||
+        ((SP.config && SP.config.SITE_ROLE === "local") ? JSON.parse(window.localStorage.getItem("sp_custom_impact") || "null") : null);
       if (customImpact) {
         if (customImpact.drives) HOME_CONFIG.IMPACT[0].value = Number(customImpact.drives);
         if (customImpact.csr) HOME_CONFIG.IMPACT[1].value = Number(customImpact.csr);

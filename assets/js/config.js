@@ -1100,7 +1100,7 @@ SP.config.categoryTint = function (name) {
 
 /* Load custom copy overrides from localStorage (Admin CMS) */
 try {
-  var customCopy = JSON.parse(window.localStorage.getItem("sp_custom_copy") || "{}");
+  var customCopy = (SP.config.SITE_ROLE !== "local") ? null : JSON.parse(window.localStorage.getItem("sp_custom_copy") || "{}");
   if (customCopy && typeof customCopy === "object") {
     Object.keys(customCopy).forEach(function (key) {
       if (SP.config.COPY[key]) {
@@ -1114,7 +1114,7 @@ try {
 
 /* Load custom foundation overrides from localStorage */
 try {
-  var customFoundation = JSON.parse(window.localStorage.getItem("sp_custom_foundation") || "{}");
+  var customFoundation = (SP.config.SITE_ROLE !== "local") ? null : JSON.parse(window.localStorage.getItem("sp_custom_foundation") || "{}");
   if (customFoundation && typeof customFoundation === "object") {
     Object.assign(SP.config.FOUNDATION, customFoundation);
   }
@@ -1122,7 +1122,7 @@ try {
 
 /* Load custom categories from localStorage */
 try {
-  var customCategories = JSON.parse(window.localStorage.getItem("sp_custom_categories") || "[]");
+  var customCategories = (SP.config.SITE_ROLE !== "local") ? null : JSON.parse(window.localStorage.getItem("sp_custom_categories") || "[]");
   if (Array.isArray(customCategories)) {
     customCategories.forEach(function (cat) {
       var catObj = typeof cat === "string"
@@ -1137,7 +1137,7 @@ try {
 
 /* Load custom gallery photos from localStorage */
 try {
-  var customGallery = JSON.parse(window.localStorage.getItem("sp_custom_gallery") || "null");
+  var customGallery = (SP.config.SITE_ROLE !== "local") ? null : JSON.parse(window.localStorage.getItem("sp_custom_gallery") || "null");
   if (Array.isArray(customGallery) && customGallery.length) {
     SP.config.GALLERY = customGallery;
   }
