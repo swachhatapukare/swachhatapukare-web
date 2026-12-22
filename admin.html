@@ -345,7 +345,7 @@
         <div class="admin-subnav-bar">
           <button type="button" class="admin-subnav-btn is-active" data-cms-tab="pages">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-            <span>Website Pages (12)</span>
+            <span>Website Pages (<span data-cms-page-count>12</span>)</span>
           </button>
           <button type="button" class="admin-subnav-btn" data-cms-tab="blog">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
@@ -377,7 +377,7 @@
             <div class="admin-card__body">
               <div class="admin-filter-bar">
                 <div class="admin-filter-tabs">
-                  <button class="admin-pill is-active" data-cms-filter="all">All Pages (12)</button>
+                  <button class="admin-pill is-active" data-cms-filter="all">All Pages (<span data-cms-page-count>12</span>)</button>
                   <button class="admin-pill" data-cms-filter="Core">Core Pages</button>
                   <button class="admin-pill" data-cms-filter="Initiative">Initiatives</button>
                   <button class="admin-pill" data-cms-filter="Community">Community</button>
@@ -717,7 +717,7 @@
           <select class="adm-select" id="enq-owner" style="width: 180px;"><option value="0">Unassigned</option></select>
           <button class="btn btn--primary btn--sm" id="enq-save">Save</button>
         </div>
-        <button class="btn btn--outline btn--sm" id="enq-delete" style="color:#B91C1C;">Delete</button>
+        <button class="btn btn--outline btn--sm text-danger" id="enq-delete">Delete</button>
       </div>
     </div>
   </div>
@@ -978,7 +978,7 @@
 
       </div>
       <div class="admin-modal__foot" style="display: flex; justify-content: space-between; align-items: center;">
-        <button type="button" class="btn btn--outline btn--sm" id="cms-reset-btn" style="color: var(--adm-danger); border-color: rgba(239, 68, 68, 0.3);">Reset to Default</button>
+        <button type="button" class="btn btn--outline btn--sm text-danger" id="cms-reset-btn">Reset to Default</button>
         <div style="display: flex; gap: 0.75rem;">
           <button type="button" class="btn btn--outline btn--sm" id="cms-scroll-preview-btn">Preview Changes &darr;</button>
           <button type="button" class="btn btn--outline btn--sm" data-close-modal>Cancel</button>

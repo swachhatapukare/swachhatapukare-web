@@ -50,8 +50,9 @@ body.admin-body {
   text-align: center;
 }
 .admin-lock-card__logo {
+  display: block;
   height: 52px;
-  margin-bottom: 1.25rem;
+  margin: 0 auto 1.25rem;
   object-fit: contain;
 }
 .admin-lock-card__title {
@@ -610,6 +611,96 @@ body.admin-body {
   pointer-events: none;
 }
 
+/* Buttons (Save, Edit, Publish now, Add New …). The portal doesn't load the
+   website's components.css, so .btn is defined here in the portal's style. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.55rem 1rem;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out, box-shadow 0.15s ease-in-out, transform 0.15s ease-in-out;
+}
+.btn:hover { transform: translateY(-1px); }
+.btn:active { transform: translateY(0); }
+.btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(23, 107, 174, 0.25);
+}
+.btn:disabled,
+.btn[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.btn--primary {
+  background: var(--adm-primary);
+  border-color: var(--adm-primary);
+  color: #FFFFFF;
+}
+.btn--primary:hover {
+  background: var(--adm-primary-hover);
+  border-color: var(--adm-primary-hover);
+  color: #FFFFFF;
+  box-shadow: 0 2px 6px rgba(23, 107, 174, 0.25);
+}
+.btn--primary:disabled:hover { background: var(--adm-primary); box-shadow: none; }
+
+.btn--outline {
+  background: #FFFFFF;
+  border-color: var(--adm-border);
+  color: #334155;
+}
+.btn--outline:hover {
+  background: #F1F5F9;
+  border-color: #94A3B8;
+  color: var(--adm-primary);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06);
+}
+
+/* Website call-to-action colour, used in the page previews */
+.btn--amber {
+  background: var(--adm-warning);
+  border-color: var(--adm-warning);
+  color: #1F2937;
+}
+
+/* Destructive actions: Delete, Remove */
+.btn.text-danger,
+.btn--danger {
+  color: #DC2626;
+}
+.btn.text-danger:hover,
+.btn--danger:hover {
+  background: #FEF2F2;
+  border-color: #FCA5A5;
+  color: #B91C1C;
+}
+
+.btn--sm { padding: 0.45rem 0.85rem; font-size: 0.82rem; }
+.btn--xs { padding: 0.3rem 0.6rem; font-size: 0.76rem; border-radius: 5px; }
+.btn--full { width: 100%; }
+
+/* The × that closes a dialog */
+.admin-modal__head [data-close-modal] {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
 /* Status Badges */
 .admin-badge {
   display: inline-flex;
@@ -987,3 +1078,13 @@ body.modal-open {
     padding: 0.75rem 1rem;
   }
 }
+
+/* Text helpers used across the portal's markup (captions, references,
+   table notes). base.css only has .text-sm and .block. */
+.text-xs { font-size: 0.75rem; line-height: 1.45; }
+.text-muted { color: var(--adm-muted); }
+.text-primary { color: var(--adm-primary); }
+.text-danger { color: #DC2626; }
+.text-center { text-align: center; }
+.font-medium { font-weight: 500; }
+.font-mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }

@@ -1382,6 +1382,9 @@
       customCopy = JSON.parse(window.localStorage.getItem("sp_custom_copy") || "{}");
     } catch (e) { /* ignore */ }
 
+    var editable = CMS_PAGES.filter(function (p) { return !(LIVE && p.key === "about"); }).length;
+    SP.qsa("[data-cms-page-count]").forEach(function (el) { el.textContent = String(editable); });
+
     var list = CMS_PAGES.filter(function (p) {
       // about.html is a fixed layout with no editable text slots, so in the
       // live portal its entry would save text the website never shows.
@@ -1404,7 +1407,8 @@
         '<tr>' +
         '<td>' +
         '  <div style="font-weight:600;color:var(--adm-text);">' + SP.esc(p.name) + '</div>' +
-        '  <div class="text-xs text-muted font-mono" style="margin-top:2px;">' + SP.esc(p.file) + '</div>' +
+        // the published build turns file names into full links; show the file only
+        '  <div class="text-xs text-muted font-mono" style="margin-top:2px;">' + SP.esc(String(p.file).replace(/^https?:\/\/[^/]+\//, "")) + '</div>' +
         '</td>' +
         '<td><span class="admin-badge admin-badge--info">' + SP.esc(p.category) + '</span></td>' +
         '<td>' +
@@ -1663,7 +1667,7 @@
     var noteInput = document.getElementById("cms-note");
 
     if (titleEl) titleEl.textContent = "Edit " + page.name + " Content";
-    if (subtitleEl) subtitleEl.textContent = "Target file: " + page.file + " · Category: " + page.category + " · " + page.desc;
+    if (subtitleEl) subtitleEl.textContent = "Target file: " + String(page.file).replace(/^https?:\/\/[^/]+\//, "") + " · Category: " + page.category + " · " + page.desc;
     if (keyInput) keyInput.value = pageKey;
 
     var copy = (SP.config && SP.config.COPY && SP.config.COPY[pageKey]) || {};

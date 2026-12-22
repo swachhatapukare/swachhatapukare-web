@@ -226,7 +226,11 @@ SP.products = [
    (WebP); built-in ones use assets/images/products/<slug>-<n>.jpg. */
 SP.productImage = function (product, n) {
   n = n || 1;
-  if (product && Array.isArray(product.images) && product.images.length) return product.images[n - 1] || "";
+  if (product && Array.isArray(product.images) && product.images.length) {
+    var img = product.images[n - 1];
+    // the portal keeps WooCommerce image records ({ id, src }); the site keeps URLs
+    return img && typeof img === "object" ? (img.src || "") : (img || "");
+  }
   if (product && n === 1 && product.image) return product.image;
   return "assets/images/products/" + (product ? product.slug : "") + "-" + n + ".jpg";
 };
