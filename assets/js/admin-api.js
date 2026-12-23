@@ -81,26 +81,43 @@
   function request(method, path, body, opts, retried) {
     opts = opts || {};
     if (!session) return Promise.reject(new OpsError("Please sign in.", 401, "spf_signed_out"));
-    var headers = { Accept: "application/json", "X-WP-Nonce": session.nonce };
-    var payload;
-    if (body instanceof FormData) {
-      payload = body;
-    } else if (typeof Blob !== "undefined" && body instanceof Blob) {
-      payload = body;
-      headers["Content-Type"] = body.type || "application/octet-stream";
-      headers["Content-Disposition"] = 'attachment; filename="' + (opts.filename || "upload").replace(/["\\\r\n]/g, "") + '"';
-    } else if (body !== undefined && body !== null) {
-      payload = JSON.stringify(body);
-      headers["Content-Type"] = "application/json";
-    }
-    // MilesWeb's firewall refuses PUT, PATCH and DELETE with a bare 403
-    // page (no CORS headers, so the browser reports a network error).
-    // WordPress reads the real method from ?_method= on a POST instead.
+    // Every call is a "simple" cross-site request, so the browser sends it
+    // without a CORS pre-check (OPTIONS): on the shared host pre-checks fail
+    // at random, the firewall refuses PUT, PATCH, DELETE and text/plain
+    // bodies, and WordPress refuses a pre-check that carries ?_method=.
+    //   - the nonce goes in the address (?_wpnonce=), not in a header;
+    //   - edits go as POST, with ?_method= where the route needs it;
+    //   - a save's JSON goes as one form field (_spf_json), which the plugin
+    //     (0.3.2+, session.transport "form") turns back into the body;
+    //   - an upload goes as a multipart form with a "file" field.
+    var form = session.transport === "form";
+    var headers = { Accept: "application/json" };
     var url = cfg.API_BASE + path;
-    var wire = method;
-    if (method === "PUT" || method === "PATCH" || method === "DELETE") {
-      url += (path.indexOf("?") === -1 ? "?" : "&") + "_method=" + method;
-      wire = "POST";
+    var add = function (k, v) { url += (url.indexOf("?") === -1 ? "?" : "&") + k + "=" + encodeURIComponent(v); };
+    var payload;
+    if (typeof Blob !== "undefined" && body instanceof Blob && !(body instanceof FormData)) {
+      payload = new FormData();
+      payload.append("file", body, (opts.filename || "upload").replace(/["\\\r\n]/g, ""));
+    } else if (body instanceof FormData) {
+      payload = body;
+    } else if (body !== undefined && body !== null) {
+      if (form) {
+        payload = new URLSearchParams();
+        payload.append("_spf_json", JSON.stringify(body));
+      } else {
+        payload = JSON.stringify(body);
+        headers["Content-Type"] = "application/json";
+      }
+    }
+    var wire = method === "GET" ? "GET" : "POST";
+    if (form) {
+      add("_wpnonce", session.nonce);
+      if (method === "PUT" || method === "PATCH" || method === "DELETE") add("_method", method);
+    } else {
+      // Plugin older than 0.3.2: the nonce must go in the header. POST is
+      // accepted as an edit by WooCommerce, WordPress and the enquiry routes.
+      headers["X-WP-Nonce"] = session.nonce;
+      if (method === "DELETE") add("_method", method);
     }
     var send = function () {
       return fetch(url, {
