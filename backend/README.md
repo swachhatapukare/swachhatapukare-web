@@ -114,8 +114,12 @@ Add them above the line `/* That's all, stop editing! */`, using cPanel → File
 // Website publishing: a GitHub fine-grained token (see below).
 // define( 'SPF_GITHUB_TOKEN', 'github_pat_...' );
 
-// Email through Zoho: two mailboxes, one app password each
+// Email through Zoho (optional): two mailboxes, one app password each
 // (Zoho Mail → Settings → Security → App Passwords, signed in as that mailbox).
+// Zoho's free plan has no SMTP or IMAP, so leave these out while the
+// mailboxes are on it: the hosting server then sends as shop@ and hello@,
+// which passes SPF, DKIM and DMARC (checked December 2026). Inbox reading
+// (SPF_IMAP_ENABLE) needs a paid plan for hello@.
 // shop@ sends order emails, invoices and everything else WordPress sends:
 // define( 'SPF_SHOP_MAIL_USER', 'shop@swachhatapukare.com' );
 // define( 'SPF_SHOP_MAIL_PASS', '...' );

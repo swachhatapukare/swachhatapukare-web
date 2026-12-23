@@ -32,10 +32,12 @@ function spf_status_checks(): array {
 		array( 'XML-RPC disabled', ! apply_filters( 'xmlrpc_enabled', true ), '' ),
 		array( 'Images saved as WebP', wp_image_editor_supports( array( 'mime_type' => 'image/webp' ) ), 'Ask MilesWeb support to enable WebP in PHP GD or Imagick' ),
 		array( 'Website publishing (GitHub token)', defined( 'SPF_GITHUB_TOKEN' ) && SPF_GITHUB_TOKEN, 'Add SPF_GITHUB_TOKEN to wp-config.php (see backend/README.md)' ),
-		array( 'Shop email via Zoho (' . spf_mail_from( 'shop' ) . ')', spf_smtp_configured( 'shop' ), 'Add SPF_SHOP_MAIL_USER / SPF_SHOP_MAIL_PASS to wp-config.php (see backend/README.md)' ),
-		array( 'Enquiry email via Zoho (' . spf_mail_from( 'hello' ) . ')', spf_smtp_configured( 'hello' ), 'Add SPF_HELLO_MAIL_USER / SPF_HELLO_MAIL_PASS to wp-config.php (see backend/README.md)' ),
-		array( 'Email replies read into the CRM', (bool) spf_imap_settings(), "Add define( 'SPF_IMAP_ENABLE', true ); to wp-config.php once enquiry email works" ),
-		array( 'Shiprocket API user set', spf_shiprocket_configured(), 'On hold: add SPF_SHIPROCKET_EMAIL / SPF_SHIPROCKET_PASSWORD to wp-config.php' ),
+		// Without Zoho SMTP (not on Zoho's free plan) the hosting server sends,
+		// which passes SPF, DKIM and DMARC for this domain: that is fine.
+		array( 'Shop email (' . spf_mail_from( 'shop' ) . ')' . ( spf_smtp_configured( 'shop' ) ? ' via Zoho' : ' sent by the hosting server' ), true, '' ),
+		array( 'Enquiry email (' . spf_mail_from( 'hello' ) . ')' . ( spf_smtp_configured( 'hello' ) ? ' via Zoho' : ' sent by the hosting server' ), true, '' ),
+		array( 'Email replies read into the CRM', spf_imap_settings() ? true : null, "Optional: needs a paid Zoho plan with IMAP for hello@, then define( 'SPF_IMAP_ENABLE', true ); and SPF_HELLO_MAIL_USER / SPF_HELLO_MAIL_PASS in wp-config.php" ),
+		array( 'Shiprocket API user set', spf_shiprocket_configured() ? true : null, 'On hold: add SPF_SHIPROCKET_EMAIL / SPF_SHIPROCKET_PASSWORD to wp-config.php' ),
 	);
 }
 
@@ -48,8 +50,8 @@ function spf_status_page(): void {
 		printf(
 			'<tr><td>%s</td><td>%s</td><td>%s</td></tr>',
 			esc_html( $label ),
-			$ok ? '<span style="color:#008a20">&#10003; OK</span>' : '<strong style="color:#b32d2e">&#10007; Needs attention</strong>',
-			$ok ? '' : esc_html( $fix )
+			null === $ok ? '<span style="color:#646970">&ndash; Off (optional)</span>' : ( $ok ? '<span style="color:#008a20">&#10003; OK</span>' : '<strong style="color:#b32d2e">&#10007; Needs attention</strong>' ),
+			true === $ok ? '' : esc_html( $fix )
 		);
 	}
 	echo '</tbody></table>';
@@ -81,7 +83,7 @@ function spf_mail_test_section(): void {
 			'<tr><td>%s</td><td><code>%s</code></td><td>%s</td><td>%s</td></tr>',
 			esc_html( 'shop' === $key ? 'Order emails, invoices, everything else' : 'Enquiries: notices, acknowledgements, CRM replies' ),
 			esc_html( spf_mail_from( $key ) ),
-			esc_html( spf_smtp_configured( $key ) ? 'Zoho SMTP' : 'Server mail (not SMTP yet)' ),
+			esc_html( spf_smtp_configured( $key ) ? 'Zoho SMTP' : 'Hosting server (passes SPF, DKIM, DMARC)' ),
 			'<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="margin:0">' .
 				wp_nonce_field( 'spf_mail_test', '_wpnonce', true, false ) .
 				'<input type="hidden" name="action" value="spf_mail_test"><input type="hidden" name="account" value="' . esc_attr( $key ) . '">' .
