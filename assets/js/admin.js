@@ -1261,7 +1261,6 @@
     { key: "sewage-treatment", name: "Sewage Treatment (STP)", file: "sewage-treatment.html", category: "Initiative", desc: "Decentralized Johkasou STP wastewater recovery technology." },
     { key: "rural-smart-village-centres", name: "Rural Smart Village Centres", file: "rural-smart-village-centres.html", category: "Initiative", desc: "Decentralized rural innovation, artisan workshops, and sustainable village hubs." },
     { key: "tedxbistupur", name: "TEDxBistupur Platform", file: "tedxbistupur.html", category: "Community", desc: "Ideas worth spreading, conference speaker platform, and changemaker summit." },
-    { key: "donate", name: "Donate & Support", file: "donate.html", category: "Community", desc: "80G tax-exempt charitable donations, funding allocations, and CSR support." },
     { key: "contact", name: "Contact & Headquarters", file: "contact.html", category: "Legal", desc: "Corporate inquiries, office address, map location, and contact routing." },
     { key: "policies", name: "Policies & Terms", file: "policies.html", category: "Legal", desc: "Statutory compliance, terms of service, payment, and refund policies." },
     { key: "gallery", name: "Living Gallery & Field Archive", file: "gallery.html", category: "Community", desc: "Living archive of cleanup drives, artisan workshops, and field photography." }

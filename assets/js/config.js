@@ -562,10 +562,10 @@ SP.config = {
         }
       ],
       cta: {
-        title: "Support this work",
-        text: "Every contribution helps the Foundation expand decentralized water sanitation systems.",
-        label: "Donate",
-        href: "donate.html"
+        title: "Partner on this work",
+        text: "Talk to the Foundation about CSR partnerships that expand decentralized water sanitation systems.",
+        label: "Get in touch",
+        href: "contact.html"
       }
     },
     home: {

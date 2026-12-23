@@ -46,6 +46,7 @@
   "sharedPages": ["404.html"],
   "wwwOnlyFiles": ["llms.txt", "llms-full.txt"],
   "exclude": [
+    "donate.html",
     ".git",
     ".github",
     ".gitignore",
