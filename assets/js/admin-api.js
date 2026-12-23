@@ -75,8 +75,17 @@
       payload = JSON.stringify(body);
       headers["Content-Type"] = "application/json";
     }
-    return fetch(cfg.API_BASE + path, {
-      method: method,
+    // MilesWeb's firewall refuses PUT, PATCH and DELETE with a bare 403
+    // page (no CORS headers, so the browser reports a network error).
+    // WordPress reads the real method from ?_method= on a POST instead.
+    var url = cfg.API_BASE + path;
+    var wire = method;
+    if (method === "PUT" || method === "PATCH" || method === "DELETE") {
+      url += (path.indexOf("?") === -1 ? "?" : "&") + "_method=" + method;
+      wire = "POST";
+    }
+    return fetch(url, {
+      method: wire,
       credentials: "include",
       cache: "no-store",
       headers: headers,
