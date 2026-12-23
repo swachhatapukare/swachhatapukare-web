@@ -262,6 +262,7 @@
   }
 
   function loadOrders() {
+    useOrders(); // signed in: never show the orders this browser keeps for the shop
     return ops.getAll("/wc/v3/orders?orderby=date&order=desc", 1000).then(function (list) {
       orders = list.map(mapOrder);
       useOrders();
@@ -278,6 +279,9 @@
 
   /* changes: { status?, courier?, awb?, tracking_url? } */
   function updateOrder(order, changes) {
+    if (!order || !order.wcId) {
+      return Promise.reject(new Error("This order didn't load from the CMS. Reload the page and try again."));
+    }
     var steps = Promise.resolve();
     var sh = order.shipment || {};
     var shipChanged = ["courier", "awb", "tracking_url"].some(function (k) {
@@ -530,6 +534,7 @@
     impact: function () { return content.impact || SP.cmsImpact || null; },
     loadOrders: loadOrders,
     updateOrder: updateOrder,
+    useOrders: useOrders,
     loadCatalog: loadCatalog,
     createCategory: createCategory,
     setStock: setStock,

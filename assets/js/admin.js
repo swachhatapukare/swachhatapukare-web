@@ -180,12 +180,27 @@
   var liveLoaded = false;
   function loadLiveData() {
     var jobs = [];
-    if (SP.ops.can("inventory")) jobs.push(SP.opsData.loadCatalog());
-    if (SP.ops.can("orders")) jobs.push(SP.opsData.loadOrders());
-    if (SP.ops.can("content")) jobs.push(SP.opsData.loadContent());
-    if (SP.ops.can("enquiries")) jobs.push(SP.opsData.loadEnquiries({ status: "active" }), SP.opsData.loadMailStatus());
+    var failed = [];
+    // Each part loads on its own: one that fails is named, the rest still show.
+    var part = function (name, job) {
+      jobs.push(job.catch(function (err) {
+        if (err && (err.code === "spf_signed_out" || err.status === 401)) throw err;
+        failed.push(name);
+      }));
+    };
+    SP.opsData.useOrders(); // signed in: only the CMS's orders, never this browser's
+    if (SP.ops.can("inventory")) part("products", SP.opsData.loadCatalog());
+    if (SP.ops.can("orders")) part("orders", SP.opsData.loadOrders());
+    if (SP.ops.can("content")) part("website content", SP.opsData.loadContent());
+    if (SP.ops.can("enquiries")) {
+      part("enquiries", SP.opsData.loadEnquiries({ status: "active" }));
+      part("email status", SP.opsData.loadMailStatus());
+    }
     if (currentTitle) currentTitle.textContent = "Loading\u2026";
     Promise.all(jobs).then(function () {
+      if (failed.length) {
+        toast("Couldn't load " + failed.join(", ") + " from the CMS. Reload the page to try again.", "error");
+      }
       liveLoaded = true;
       bindPublish();
       refreshCategoryDropdowns();
@@ -1261,7 +1276,6 @@
     { key: "sewage-treatment", name: "Sewage Treatment (STP)", file: "sewage-treatment.html", category: "Initiative", desc: "Decentralized Johkasou STP wastewater recovery technology." },
     { key: "rural-smart-village-centres", name: "Rural Smart Village Centres", file: "rural-smart-village-centres.html", category: "Initiative", desc: "Decentralized rural innovation, artisan workshops, and sustainable village hubs." },
     { key: "tedxbistupur", name: "TEDxBistupur Platform", file: "tedxbistupur.html", category: "Community", desc: "Ideas worth spreading, conference speaker platform, and changemaker summit." },
-    { key: "donate", name: "Donate & Support", file: "donate.html", category: "Community", desc: "80G tax-exempt charitable donations, funding allocations, and CSR support." },
     { key: "contact", name: "Contact & Headquarters", file: "contact.html", category: "Legal", desc: "Corporate inquiries, office address, map location, and contact routing." },
     { key: "policies", name: "Policies & Terms", file: "policies.html", category: "Legal", desc: "Statutory compliance, terms of service, payment, and refund policies." },
     { key: "gallery", name: "Living Gallery & Field Archive", file: "gallery.html", category: "Community", desc: "Living archive of cleanup drives, artisan workshops, and field photography." }

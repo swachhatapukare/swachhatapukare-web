@@ -123,7 +123,6 @@ Custom embossing, institutional branding, personalized gift tags, and customized
 - **Order Tracking:** `https://www.swachhatapukare.com/track.html`
 - **Field Stories Blog:** `https://www.swachhatapukare.com/blog.html`
 - **Living Photo Archive:** `https://www.swachhatapukare.com/gallery.html`
-- **Donate & CSR Support:** `https://www.swachhatapukare.com/donate.html`
 - **Contact Us & Office:** `https://www.swachhatapukare.com/contact.html`
 - **Governance & Policies:** `https://www.swachhatapukare.com/policies.html`
 - **Robots Specification:** `https://www.swachhatapukare.com/robots.txt`

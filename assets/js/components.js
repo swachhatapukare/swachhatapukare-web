@@ -368,7 +368,6 @@ window.SP = window.SP || {};
       "</div></li>" +
       '<li class="nav__item"><a class="nav__link' + active("tedxbistupur") + '" href="tedxbistupur.html"' + activeAttr("tedxbistupur") + ">TEDxBistupur</a></li>" +
       '<li class="nav__item"><a class="nav__link' + active("shop") + '" href="shop.html"' + activeAttr("shop") + ">Shop</a></li>" +
-      '<li class="nav__item"><a class="nav__link' + active("donate") + '" href="donate.html"' + activeAttr("donate") + ">Donate</a></li>" +
       '<li class="nav__item"><a class="nav__link' + active("gallery") + '" href="gallery.html"' + activeAttr("gallery") + ">Gallery</a></li>" +
       '<li class="nav__item"><a class="nav__link' + active("blog") + '" href="blog.html"' + activeAttr("blog") + ">Blog</a></li>" +
       '<li class="nav__item"><a class="nav__link' + active("contact") + '" href="contact.html"' + activeAttr("contact") + ">Contact</a></li>" +
@@ -413,7 +412,6 @@ window.SP = window.SP || {};
       '<div class="mobile-nav__sub">' + wwd + "</div>" +
       link("tedxbistupur.html", "tedxbistupur", "TEDxBistupur") +
       link("shop.html", "shop", "Shop") +
-      link("donate.html", "donate", "Donate") +
       link("gallery.html", "gallery", "Gallery") +
       link("blog.html", "blog", "Blog") +
       link("contact.html", "contact", "Contact") +
