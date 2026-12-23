@@ -49,6 +49,13 @@ Staff work in `shop.swachhatapukare.com/admin.html`. **Sign in** opens the WordP
   - With email intake on, the customer's answer joins the thread, and other emails to the inbox become new enquiries. The inbox reader skips mailing lists, automatic replies and the site's own emails, and never changes the mailbox.
   - The forms are protected by a honeypot, a limit of 8 submissions per 15 minutes per IP, and an allowed-site check.
 - **Data & Backups.** Downloads a JSON archive of orders, enquiries, catalogue, articles and content. Full backups of files and database stay with the hosting (cPanel → Backups).
+- **How the portal talks to WordPress (since 0.3.2).** The hosting firewall refuses `PUT`, `PATCH`, `DELETE` and `text/plain` bodies, and CORS pre-checks (`OPTIONS`) failed at random on the shared server. So every portal call is a *simple* cross-site request that browsers send without a pre-check:
+  - the REST nonce goes in the address (`?_wpnonce=`), not the `X-WP-Nonce` header;
+  - edits go as `POST`, with `?_method=PUT|PATCH|DELETE` where the route needs it;
+  - a save's JSON goes as one form field, `_spf_json`, which the plugin turns back into the body (`spf_unpack_form_json`);
+  - photos go as a multipart form with a `file` field.
+
+  The session reply says `transport: "form"` when the plugin supports this; with an older plugin the portal falls back to the header nonce and JSON bodies. Upload the plugin **before** deploying a portal that needs it. The portal also sends at most two requests at a time, because the server works through them about one at a time.
 
 ### Staff accounts
 

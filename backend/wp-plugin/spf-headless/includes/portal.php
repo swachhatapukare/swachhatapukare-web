@@ -140,6 +140,8 @@ function spf_rest_session( WP_REST_Request $request ) {
 					'logout_url' => html_entity_decode( wp_logout_url( spf_portal_url() ) ),
 					'admin_url'  => admin_url(),
 					'api'        => untrailingslashit( rest_url() ),
+					// The portal may send saves as a form (see spf_unpack_form_json).
+					'transport'  => 'form',
 				),
 				200
 			);
@@ -148,3 +150,30 @@ function spf_rest_session( WP_REST_Request $request ) {
 	$response->header( 'Cache-Control', 'no-store, private' );
 	return $response;
 }
+
+/*
+ * The portal's calls are "simple" cross-site requests, so browsers send them
+ * without a CORS pre-check (OPTIONS): the nonce travels as ?_wpnonce=, edits
+ * as POST (?_method=PUT, PATCH or DELETE where a route needs it), and a save's
+ * JSON as one form field, _spf_json. On the shared host, pre-checks failed at
+ * random, and the firewall refuses PUT, PATCH, DELETE and text/plain bodies.
+ * Here the field becomes the request's body parameters again, so routes see
+ * exactly what a JSON body would give them. The nonce is still required.
+ */
+function spf_unpack_form_json( $result, $server, $request ) {
+	if ( ! $request instanceof WP_REST_Request ) {
+		return $result;
+	}
+	$body = $request->get_body_params();
+	if ( ! is_array( $body ) || ! isset( $body['_spf_json'] ) || ! is_string( $body['_spf_json'] ) ) {
+		return $result;
+	}
+	$data = json_decode( $body['_spf_json'], true );
+	if ( ! is_array( $data ) ) {
+		return new WP_Error( 'spf_bad_body', __( 'The request could not be read.', 'spf-headless' ), array( 'status' => 400 ) );
+	}
+	$request->set_body_params( $data );
+	return $result;
+}
+add_filter( 'rest_pre_dispatch', 'spf_unpack_form_json', 5, 3 );
+
