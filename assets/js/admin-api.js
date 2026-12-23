@@ -58,6 +58,24 @@
     });
   }
 
+  /* The CMS runs on shared hosting that serves about one request at a time:
+     a burst of fifteen makes some time out with error pages. At most two
+     requests are in flight; the rest wait their turn. */
+  var MAX_IN_FLIGHT = 2;
+  var inFlight = 0;
+  var waiting = [];
+  function queued(job) {
+    return new Promise(function (resolve, reject) {
+      waiting.push(function () {
+        inFlight++;
+        var done = function () { inFlight--; if (waiting.length) waiting.shift()(); };
+        job().then(function (v) { done(); resolve(v); }, function (e) { done(); reject(e); });
+      });
+      if (inFlight < MAX_IN_FLIGHT) waiting.shift()();
+    });
+  }
+  function pause(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
   /* Any REST call. path starts with "/" (e.g. "/wc/v3/products").
      body: object (JSON), FormData, or File/Blob (raw upload). */
   function request(method, path, body, opts, retried) {
@@ -84,12 +102,26 @@
       url += (path.indexOf("?") === -1 ? "?" : "&") + "_method=" + method;
       wire = "POST";
     }
-    return fetch(url, {
-      method: wire,
-      credentials: "include",
-      cache: "no-store",
-      headers: headers,
-      body: payload
+    var send = function () {
+      return fetch(url, {
+        method: wire,
+        credentials: "include",
+        cache: "no-store",
+        headers: headers,
+        body: payload
+      });
+    };
+    // A read that fails at the network level, or that the busy shared server
+    // answers with an error page (5xx), is tried once more after a pause.
+    var reads = method === "GET";
+    return queued(function () {
+      return send().then(function (res) {
+        if (reads && res.status >= 500) return pause(2000).then(send);
+        return res;
+      }, function (err) {
+        if (reads) return pause(2000).then(send);
+        throw err;
+      });
     }).then(parse, function () {
       throw new OpsError("The CMS could not be reached. Check your connection and try again.");
     }).then(function (r) {

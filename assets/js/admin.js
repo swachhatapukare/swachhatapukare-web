@@ -180,12 +180,27 @@
   var liveLoaded = false;
   function loadLiveData() {
     var jobs = [];
-    if (SP.ops.can("inventory")) jobs.push(SP.opsData.loadCatalog());
-    if (SP.ops.can("orders")) jobs.push(SP.opsData.loadOrders());
-    if (SP.ops.can("content")) jobs.push(SP.opsData.loadContent());
-    if (SP.ops.can("enquiries")) jobs.push(SP.opsData.loadEnquiries({ status: "active" }), SP.opsData.loadMailStatus());
+    var failed = [];
+    // Each part loads on its own: one that fails is named, the rest still show.
+    var part = function (name, job) {
+      jobs.push(job.catch(function (err) {
+        if (err && (err.code === "spf_signed_out" || err.status === 401)) throw err;
+        failed.push(name);
+      }));
+    };
+    SP.opsData.useOrders(); // signed in: only the CMS's orders, never this browser's
+    if (SP.ops.can("inventory")) part("products", SP.opsData.loadCatalog());
+    if (SP.ops.can("orders")) part("orders", SP.opsData.loadOrders());
+    if (SP.ops.can("content")) part("website content", SP.opsData.loadContent());
+    if (SP.ops.can("enquiries")) {
+      part("enquiries", SP.opsData.loadEnquiries({ status: "active" }));
+      part("email status", SP.opsData.loadMailStatus());
+    }
     if (currentTitle) currentTitle.textContent = "Loading\u2026";
     Promise.all(jobs).then(function () {
+      if (failed.length) {
+        toast("Couldn't load " + failed.join(", ") + " from the CMS. Reload the page to try again.", "error");
+      }
       liveLoaded = true;
       bindPublish();
       refreshCategoryDropdowns();
